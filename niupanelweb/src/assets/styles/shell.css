@@ -199,6 +199,10 @@ html.dark .navigation-tabs {
   align-items: center;
   gap: 4px;
 }
+.header-network-rate {
+  padding-right: 8px;
+  border-right: 1px solid var(--border-light);
+}
 .header-button {
   display: inline-flex;
   justify-content: center;
@@ -379,6 +383,10 @@ html.dark .navigation-tabs {
   .header-button {
     min-width: 44px;
     min-height: 44px;
+  }
+  .header-network-rate {
+    padding-right: 2px;
+    border-right: 0;
   }
   .header-search {
     border: 0;

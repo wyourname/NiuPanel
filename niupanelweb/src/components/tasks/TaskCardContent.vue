@@ -3,13 +3,21 @@
     v-if="isMobile"
     class="task-list-item-main flex items-center gap-3 px-3 py-3"
   >
-    <el-checkbox
+    <button
       v-if="selectionMode"
-      :model-value="isSelected"
+      type="button"
+      class="h-8 w-8 shrink-0 rounded-md flex-center self-center"
       aria-label="选择任务"
-      @change="emit('selection-change', !!$event)"
-      @click.stop
-    />
+      :aria-pressed="isSelected"
+      @click.stop="emit('selection-change', !isSelected)"
+    >
+      <span
+        class="task-mobile-checkbox"
+        :class="{ 'is-checked': isSelected }"
+      >
+        <span v-if="isSelected" class="i-ep-check text-xs" />
+      </span>
+    </button>
     <span
       class="mt-1.5 h-2 w-2 shrink-0 self-start rounded-full"
       :class="statusDotClass"
@@ -26,9 +34,12 @@
         >
         <span
           v-if="task.is_pinned"
-          class="i-ep-top shrink-0 text-xs text-muted"
-          aria-label="已固定"
-        ></span>
+          class="warning-subtle inline-flex shrink-0 items-center gap-0.5 rounded px-1.5 py-0.5 text-[11px] font-semibold leading-none"
+          aria-label="已置顶"
+        >
+          <span class="i-ep-top text-[10px]" aria-hidden="true"></span>
+          置顶
+        </span>
         <span class="shrink-0 text-xs font-medium" :class="statusTextClass">{{
           statusText
         }}</span>
@@ -127,8 +138,12 @@
         >
         <span
           v-if="task.is_pinned"
-          class="i-ep-top shrink-0 text-xs text-muted"
-        ></span>
+          class="warning-subtle inline-flex shrink-0 items-center gap-0.5 rounded px-1.5 py-0.5 text-[11px] font-semibold leading-none"
+          aria-label="已置顶"
+        >
+          <span class="i-ep-top text-[10px]" aria-hidden="true"></span>
+          置顶
+        </span>
       </div>
       <div class="mt-1 flex min-w-0 items-center gap-2 text-[12px] text-muted">
         <span class="min-w-0 flex-1 truncate">
@@ -398,5 +413,23 @@ const openMenuFromButton = (event: MouseEvent) => {
 .task-mobile-actions button:focus-visible {
   outline: 2px solid var(--brand-primary);
   outline-offset: -2px;
+}
+.task-mobile-checkbox {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border: 1.5px solid var(--border-base);
+  border-radius: 4px;
+  background: var(--bg-card);
+  color: var(--button-primary-text);
+  transition:
+    background-color 0.14s ease,
+    border-color 0.14s ease;
+}
+.task-mobile-checkbox.is-checked {
+  border-color: var(--button-primary-bg);
+  background: var(--button-primary-bg);
 }
 </style>

@@ -43,14 +43,16 @@
           >
             <span class="i-ep-more-filled"></span>
           </button>
-          <template #dropdown
-            ><el-dropdown-menu
-              ><el-dropdown-item command="import">从 URL 导入</el-dropdown-item
-              ><el-dropdown-item command="select"
-                >批量选择</el-dropdown-item
-              ></el-dropdown-menu
-            ></template
-          >
+          <template #dropdown>
+            <el-dropdown-menu class="modern-dropdown">
+              <el-dropdown-item command="import">
+                <span class="i-ep-link mr-2 text-secondary" aria-hidden="true"></span>从 URL 导入
+              </el-dropdown-item>
+              <el-dropdown-item command="select">
+                <span class="i-ep-finished mr-2 text-secondary" aria-hidden="true"></span>批量选择
+              </el-dropdown-item>
+            </el-dropdown-menu>
+          </template>
         </el-dropdown>
         <button
           v-else
@@ -78,6 +80,25 @@
           {{ item.label }}
         </button>
       </div>
+    </div>
+
+    <div
+      v-if="selectionMode"
+      class="task-mobile-selection-banner flex min-h-11 shrink-0 items-center justify-between gap-2 border-b border-[var(--accent-subtle-border)] bg-[var(--accent-subtle-bg)] px-3"
+    >
+      <span
+        class="text-xs font-semibold tabular-nums text-[var(--accent-subtle-text)]"
+      >
+        {{ selectedIds.length ? `已选 ${selectedIds.length} 项` : "点击任务以多选" }}
+      </span>
+      <button
+        type="button"
+        class="min-h-11 rounded-md px-2 text-xs font-semibold text-primary disabled:opacity-45"
+        :disabled="!tasks.length"
+        @click="emit('select-all')"
+      >
+        {{ isAllSelected ? "取消全选" : "全选" }}
+      </button>
     </div>
 
     <TaskSavedViews v-model:query="searchValue" v-model:status="statusValue" />
@@ -139,31 +160,31 @@
       <template #more>
         <el-dropdown-item command="resume">
           <div class="flex items-center gap-2">
-            <div class="i-ep-refresh text-blue-500"></div>
+            <div class="i-ep-refresh text-secondary"></div>
             恢复运行
           </div>
         </el-dropdown-item>
         <el-dropdown-item command="share">
-          <div class="flex items-center gap-2 text-purple-500">
-            <div class="i-ep-share"></div>
+          <div class="flex items-center gap-2">
+            <div class="i-ep-share text-secondary"></div>
             分享选中
           </div>
         </el-dropdown-item>
         <el-dropdown-item command="pin">
-          <div class="flex items-center gap-2 text-yellow-500">
-            <div class="i-ep-top"></div>
+          <div class="flex items-center gap-2">
+            <div class="i-ep-top text-secondary"></div>
             批量置顶
           </div>
         </el-dropdown-item>
         <el-dropdown-item command="unpin">
-          <div class="flex items-center gap-2 text-orange-500">
-            <div class="i-ep-bottom"></div>
+          <div class="flex items-center gap-2">
+            <div class="i-ep-bottom text-secondary"></div>
             取消置顶
           </div>
         </el-dropdown-item>
-        <el-dropdown-item command="enable">
-          <div class="flex items-center gap-2 text-emerald-500">
-            <div class="i-ep-check"></div>
+        <el-dropdown-item command="enable" divided>
+          <div class="flex items-center gap-2">
+            <div class="i-ep-check text-secondary"></div>
             批量启用
           </div>
         </el-dropdown-item>

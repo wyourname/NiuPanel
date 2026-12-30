@@ -10,6 +10,9 @@ const EDITABLE_EXTENSIONS = [
   "txt",
   "md",
   "json",
+  "jsonl",
+  "ndjson",
+  "jsonc",
   "yml",
   "yaml",
   "toml",
@@ -18,7 +21,11 @@ const EDITABLE_EXTENSIONS = [
   "vue",
   "log",
   "conf",
+  "cfg",
   "ini",
+  "env",
+  "csv",
+  "tsv",
   "rs",
   "go",
   "lock",
@@ -63,7 +70,15 @@ export const getFileIconClass = (row: FileItem) => {
   if (ext === "sh") return "i-carbon-terminal";
   if (isImageFile(row.name)) return "i-ep-picture-filled";
   if (isArchiveFile(row.name)) return "i-ep-box";
-  if (ext === "json" || ext === "yml" || ext === "yaml") return "i-ep-document";
+  if (
+    ext === "json" ||
+    ext === "jsonl" ||
+    ext === "ndjson" ||
+    ext === "jsonc" ||
+    ext === "yml" ||
+    ext === "yaml"
+  )
+    return "i-ep-document";
   if (ext === "md" || ext === "txt" || ext === "log") return "i-ep-notebook";
   if (ext === "html" || ext === "css" || ext === "vue") return "i-ep-magic-stick";
   return "i-ep-document";
@@ -77,7 +92,15 @@ export const getFileIconBgClass = (row: FileItem) => {
   if (ext === "sh") return "bg-slate-100 dark:bg-slate-800/35 text-slate-500 dark:text-slate-400";
   if (isImageFile(row.name)) return "bg-purple-50 dark:bg-purple-950/25 text-purple-500";
   if (isArchiveFile(row.name)) return "bg-orange-50 dark:bg-orange-950/25 text-orange-500";
-  if (ext === "json" || ext === "yml" || ext === "yaml") return "bg-emerald-50 dark:bg-emerald-950/25 text-emerald-500";
+  if (
+    ext === "json" ||
+    ext === "jsonl" ||
+    ext === "ndjson" ||
+    ext === "jsonc" ||
+    ext === "yml" ||
+    ext === "yaml"
+  )
+    return "bg-emerald-50 dark:bg-emerald-950/25 text-emerald-500";
   if (ext === "md" || ext === "txt" || ext === "log") return "bg-gray-100 dark:bg-gray-800/30 text-gray-500 dark:text-gray-400";
   if (ext === "html" || ext === "css" || ext === "vue") return "bg-pink-50 dark:bg-pink-950/25 text-pink-500";
   return "bg-sky-50 dark:bg-sky-950/25 text-sky-500";

@@ -30,10 +30,6 @@
         <span class="i-carbon-new-tab" aria-hidden="true"></span>新开日志窗口
       </button>
     </div>
-    <LogConnectionStatus
-      :state="sessionStore.sessions.get(sessionKey)?.status"
-      @retry="sessionStore.retry(sessionKey)"
-    />
     <div class="relative min-h-0 flex-1 overflow-hidden">
       <LogViewer
         ref="logViewerRef"
@@ -351,7 +347,6 @@ import {
 import LogViewer from "@/components/common/LogViewer.vue";
 import { useTaskStore } from "@/stores/tasks";
 import { useWorkspaceStore } from "@/stores/workspace";
-import LogConnectionStatus from "@/components/common/LogConnectionStatus.vue";
 import { useWorkspaceLogSessionStore } from "@/stores/workspaceLogSessions";
 import type { Task, TaskRunHistoryItem, TaskStatus } from "@/types";
 import type { TaskLogViewerRef } from "@/composables/taskPageTypes";

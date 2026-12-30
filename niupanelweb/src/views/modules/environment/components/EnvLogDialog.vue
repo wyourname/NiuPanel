@@ -25,7 +25,6 @@
     <div
       class="environment-log-shell flex h-full min-h-[420px] flex-col overflow-hidden bg-[var(--editor-bg)] md:h-[min(640px,72vh)]"
     >
-      <LogConnectionStatus :state="connectionState" @retry="emit('retry-connection')" />
       <div class="relative min-h-0 flex-1 overflow-hidden">
         <LogViewer
           ref="logViewerRef"
@@ -42,7 +41,6 @@
 import { useMobileBackCloseAction } from "@/composables/useMobileBackCloseAction";
 import { useAppStore } from "@/stores/app";
 import { computed, ref } from "vue";
-import LogConnectionStatus from "@/components/common/LogConnectionStatus.vue";
 import type { LogConnectionState } from "@/utils/logConnection";
 import LogViewer from "../../../../components/common/LogViewer.vue";
 import ResponsiveDialog from "../../../../components/common/ResponsiveDialog.vue";

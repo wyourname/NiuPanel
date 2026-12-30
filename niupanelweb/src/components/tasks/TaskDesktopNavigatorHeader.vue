@@ -1,46 +1,34 @@
 <template>
   <div class="task-library-heading" :class="{ 'is-selecting': selectionMode }">
     <h1 class="sr-only">任务</h1>
-    <template v-if="selectionMode">
+    <label class="task-desk-search"
+      ><span class="i-ep-search" aria-hidden="true"></span
+      ><input
+        v-model="searchValue"
+        type="search"
+        aria-label="搜索任务名称、脚本或环境"
+        placeholder="搜索任务、脚本或环境"
+    /></label>
+    <div class="task-library-filters"><slot name="filters" /></div>
+    <div class="task-library-actions">
       <button
         type="button"
-        class="desk-secondary-button"
-        @click="emit('cancel-selection')"
+        class="desk-secondary-button task-batch-button"
+        :class="{ 'accent-subtle is-selecting-active': selectionMode }"
+        :aria-pressed="selectionMode"
+        :aria-label="selectionMode ? '退出多选' : '批量操作'"
+        @click="
+          selectionMode ? emit('cancel-selection') : (selectionModeValue = true)
+        "
       >
-        <span class="i-ep-arrow-left" aria-hidden="true"></span>退出多选
+        <span
+          :class="selectionMode ? 'i-ep-close' : 'i-ep-finished'"
+          aria-hidden="true"
+        ></span
+        ><span>{{ selectionMode ? "退出多选" : "多选" }}</span>
       </button>
-      <span class="task-selection-count">已选 {{ selectedCount }} 项</span>
-      <button
-        type="button"
-        class="desk-secondary-button"
-        @click="emit('select-all')"
-      >
-        {{ isAllSelected ? "取消全选" : "选择全部" }}
-      </button>
-    </template>
-    <template v-else>
-      <label class="task-desk-search"
-        ><span class="i-ep-search" aria-hidden="true"></span
-        ><input
-          v-model="searchValue"
-          type="search"
-          aria-label="搜索任务名称、脚本或环境"
-          placeholder="搜索任务、脚本或环境"
-      /></label>
-      <div class="task-library-filters"><slot name="filters" /></div>
-      <div class="task-library-actions">
-        <button
-          type="button"
-          class="desk-secondary-button task-batch-button"
-          aria-label="批量操作"
-          @click="selectionModeValue = true"
-        >
-          <span class="i-ep-finished" aria-hidden="true"></span
-          ><span>多选</span>
-        </button>
-        <el-button type="primary" @click="emit('create')">新建任务</el-button>
-      </div>
-    </template>
+      <el-button type="primary" @click="emit('create')">新建任务</el-button>
+    </div>
   </div>
 </template>
 
@@ -137,10 +125,8 @@ const selectionModeValue = computed({
   min-height: 34px;
   padding: 0 13px;
 }
-.task-selection-count {
-  margin-right: auto;
-  font-size: 13px;
-  font-weight: 600;
+.task-batch-button.is-selecting-active {
+  border-color: var(--accent-subtle-border);
 }
 @container (max-width: 680px) {
   .task-library-heading {

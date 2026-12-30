@@ -1,34 +1,49 @@
 <template>
   <div
     class="task-desk-row"
-    :class="{ 'is-active': selected, 'is-disabled': !task.enabled }"
+    :class="{
+      'is-active': selected,
+      'is-disabled': !task.enabled,
+      'is-pinned': task.is_pinned,
+      'is-selecting': selectionMode,
+    }"
     :data-status="task.status"
     @click="emit('open')"
   >
-    <div v-if="selectionMode" class="task-row-selection" @click.stop>
-      <el-checkbox
-        :model-value="selected"
+    <div class="task-row-leading">
+      <button
+        v-if="selectionMode"
+        type="button"
+        class="task-check-btn"
         :aria-label="`选择${task.name}`"
-        @change="emit('select', Boolean($event))"
-      />
-    </div>
-    <button type="button" class="task-row-identity" @click.stop="emit('open')">
-      <span class="task-row-env" :title="environmentLabel"
-        ><span :class="getEnvIcon"></span
-      ></span>
-      <span class="task-row-name"
-        ><strong
-          >{{ task.name
-          }}<span
-            v-if="task.is_pinned"
-            class="i-ep-top task-row-pin"
-            title="已置顶"
-          ></span></strong
-        ><span class="task-row-path">{{
-          task.path || task.command || environmentLabel
-        }}</span></span
+        :aria-pressed="selected"
+        @click.stop="emit('select', !selected)"
       >
-    </button>
+        <span class="task-checkbox" :class="{ 'is-checked': selected }">
+          <span v-if="selected" class="i-ep-check text-[10px]" />
+        </span>
+      </button>
+      <button type="button" class="task-row-identity" @click.stop="emit('open')">
+        <span class="task-row-env" :title="environmentLabel"
+          ><span :class="getEnvIcon"></span
+        ></span>
+        <span class="task-row-name"
+          ><strong
+            ><span class="task-row-title-text">{{ task.name }}</span
+            ><span
+              v-if="task.is_pinned"
+              class="task-row-pin-badge"
+              title="已置顶"
+            >
+              <span class="i-ep-top" aria-hidden="true"></span>
+              <span>置顶</span>
+            </span></strong
+          ><span class="task-row-path">{{
+            task.path || task.command || environmentLabel
+          }}</span></span
+        >
+      </button>
+    </div>
     <span class="task-row-status"
       ><span class="task-status-label"
         ><span class="task-state-dot" :class="statusDotClass"></span
@@ -105,23 +120,30 @@
           <span class="i-ep-more-filled"></span>
         </button>
         <template #dropdown
-          ><el-dropdown-menu>
-            <el-dropdown-item command="new_log_window"
-              >新开日志窗口</el-dropdown-item
-            >
-            <el-dropdown-item command="vars">环境变量</el-dropdown-item>
-            <el-dropdown-item command="cron">定时规则</el-dropdown-item>
-            <el-dropdown-item :command="task.enabled ? 'disable' : 'enable'">{{
-              task.enabled ? "禁用任务" : "启用任务"
-            }}</el-dropdown-item>
-            <el-dropdown-item command="share">分享任务</el-dropdown-item>
-            <el-dropdown-item command="pin">{{
-              task.is_pinned ? "取消置顶" : "置顶任务"
-            }}</el-dropdown-item>
-            <el-dropdown-item command="select">多选该任务</el-dropdown-item>
-            <el-dropdown-item command="delete" divided
-              >删除任务</el-dropdown-item
-            >
+          ><el-dropdown-menu class="modern-dropdown">
+            <el-dropdown-item command="vars">
+              <span class="i-ep-key mr-2 text-secondary" aria-hidden="true"></span>环境变量
+            </el-dropdown-item>
+            <el-dropdown-item :command="task.enabled ? 'disable' : 'enable'">
+              <span
+                :class="task.enabled ? 'i-ep-turn-off' : 'i-ep-open'"
+                class="mr-2 text-secondary"
+                aria-hidden="true"
+              ></span>{{ task.enabled ? "禁用任务" : "启用任务" }}
+            </el-dropdown-item>
+            <el-dropdown-item command="pin">
+              <span
+                :class="task.is_pinned ? 'i-ep-bottom' : 'i-ep-top'"
+                class="mr-2 text-secondary"
+                aria-hidden="true"
+              ></span>{{ task.is_pinned ? "取消置顶" : "置顶任务" }}
+            </el-dropdown-item>
+            <el-dropdown-item command="share">
+              <span class="i-ep-share mr-2 text-secondary" aria-hidden="true"></span>分享任务
+            </el-dropdown-item>
+            <el-dropdown-item command="delete" divided class="!text-rose-500">
+              <span class="i-ep-delete mr-2" aria-hidden="true"></span>删除任务
+            </el-dropdown-item>
           </el-dropdown-menu></template
         >
       </el-dropdown>
@@ -174,14 +196,72 @@ const primaryAction = () => {
   color: var(--text-default);
   transition: background-color 0.14s ease;
 }
+.task-desk-row.is-selecting {
+  cursor: pointer;
+}
 .task-desk-row:hover {
   background: var(--bg-subtle);
 }
+.task-desk-row.is-pinned:not(.is-active) {
+  background: color-mix(in srgb, var(--warning-subtle-bg) 42%, var(--bg-card));
+  box-shadow: inset 3px 0 0 var(--warning-subtle-text);
+}
+.task-desk-row.is-pinned:not(.is-active):hover {
+  background: color-mix(in srgb, var(--warning-subtle-bg) 65%, var(--bg-subtle));
+}
 .task-desk-row.is-active {
   background: var(--accent-subtle-bg);
+  box-shadow: inset 3px 0 0 var(--brand-primary);
+}
+.task-row-leading {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.task-check-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  margin-left: -4px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.task-desk-row:hover .task-checkbox,
+.task-check-btn:hover .task-checkbox {
+  border-color: var(--brand-primary);
+}
+.task-check-btn:focus-visible {
+  outline: 2px solid var(--brand-primary);
+  outline-offset: 1px;
+}
+.task-checkbox {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  border: 1.5px solid var(--border-base);
+  border-radius: 4px;
+  background: var(--bg-card);
+  color: var(--button-primary-text);
+  transition:
+    background-color 0.14s ease,
+    border-color 0.14s ease;
+}
+.task-checkbox.is-checked {
+  border-color: var(--button-primary-bg);
+  background: var(--button-primary-bg);
 }
 .task-row-identity {
   display: flex;
+  flex: 1;
   align-items: center;
   gap: 12px;
   min-width: 0;
@@ -224,10 +304,24 @@ const primaryAction = () => {
   font-size: 11px;
   color: var(--text-muted);
 }
-.task-row-pin {
-  color: var(--text-muted);
-  font-size: 11px;
+.task-row-title-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.task-row-pin-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
   flex-shrink: 0;
+  height: 18px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--warning-subtle-bg);
+  color: var(--warning-subtle-text);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
 }
 .task-row-status {
   display: flex;
@@ -318,11 +412,6 @@ const primaryAction = () => {
   width: 30px;
   color: var(--text-muted);
 }
-.task-row-selection {
-  position: absolute;
-  left: -19px;
-  top: 18px;
-}
 .is-disabled .task-row-name strong {
   color: var(--text-muted);
 }
@@ -355,9 +444,6 @@ const primaryAction = () => {
   }
   .task-row-name strong {
     font-size: 13px;
-  }
-  .task-row-selection {
-    left: 2px;
   }
 }
 html[data-density="compact"] .task-desk-row {

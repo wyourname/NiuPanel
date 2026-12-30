@@ -6,6 +6,12 @@
     >
       {{ pageTitle }}
     </h1>
+    <NetworkRateDisplay
+      :compact="app.isMobile"
+      class="header-network-rate shrink-0"
+      :upload="metrics?.network_upload_speed"
+      :download="metrics?.network_download_speed"
+    />
     <div v-if="!app.isMobile" class="header-tools">
       <button
         v-if="
@@ -85,6 +91,8 @@ import { useUserStore } from "@/stores/user";
 import { useWorkspaceStore } from "@/stores/workspace";
 import { usePluginAppsStore } from "@/stores/pluginApps";
 import { workspaceApps } from "@/workspace/apps";
+import NetworkRateDisplay from "@/components/common/NetworkRateDisplay.vue";
+import { useSystemMetrics } from "@/composables/useSystemMetrics";
 
 const emit = defineEmits<{ (event: "open-search"): void }>();
 const route = useRoute();
@@ -93,6 +101,7 @@ const app = useAppStore();
 const user = useUserStore();
 const workspace = useWorkspaceStore();
 const plugins = usePluginAppsStore();
+const { metrics } = useSystemMetrics();
 const initial = computed(() =>
   (user.userInfo.username || "U").slice(0, 1).toUpperCase(),
 );

@@ -16,7 +16,9 @@
       class="relative z-10 transition-all duration-200 ease-out"
       :class="[
         appStore.isMobile
-          ? 'bg-card border-b border-light'
+          ? selectionMode && isSelected
+            ? 'bg-[var(--accent-subtle-bg)] border-l-2 border-l-primary border-b border-light'
+            : 'bg-card border-l-2 border-l-transparent border-b border-light'
           : isSelected
             ? 'bg-soft border-l-2 border-l-primary border-b border-light'
             : 'bg-card border-l-2 border-l-transparent border-b border-light hover:bg-subtle',

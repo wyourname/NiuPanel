@@ -54,44 +54,35 @@
           <template #dropdown>
             <el-dropdown-menu class="modern-dropdown">
               <el-dropdown-item command="edit_config">
-                <div class="flex items-center gap-2 text-primary">
-                  <div class="i-ep-edit"></div>
-                  任务设置
-                </div>
-              </el-dropdown-item>
-              <el-dropdown-item command="edit_script">
                 <div class="flex items-center gap-2">
-                  <div class="i-ep-document"></div>
-                  编辑脚本
+                  <div class="i-ep-edit text-secondary"></div>
+                  任务设置
                 </div>
               </el-dropdown-item>
               <el-dropdown-item :command="task.enabled ? 'disable' : 'enable'">
                 <div class="flex items-center gap-2">
                   <div
-                    :class="
-                      task.enabled
-                        ? 'i-ep-turn-off text-amber-500'
-                        : 'i-ep-open text-emerald-500'
-                    "
+                    class="text-secondary"
+                    :class="task.enabled ? 'i-ep-turn-off' : 'i-ep-open'"
                   ></div>
                   {{ task.enabled ? "禁用任务" : "启用任务" }}
                 </div>
               </el-dropdown-item>
               <el-dropdown-item command="share">
                 <div class="flex items-center gap-2">
-                  <div class="i-ep-share"></div>
+                  <div class="i-ep-share text-secondary"></div>
                   分享资源
                 </div>
               </el-dropdown-item>
               <el-dropdown-item divided command="download_log">
                 <div class="flex items-center gap-2">
-                  <div class="i-ep-download"></div>
+                  <div class="i-ep-download text-secondary"></div>
                   导出日志
                 </div>
               </el-dropdown-item>
               <el-dropdown-item command="clear_screen">
                 <div class="flex items-center gap-2">
-                  <div class="i-ep-delete"></div>
+                  <div class="i-ep-delete text-secondary"></div>
                   清空控制台
                 </div>
               </el-dropdown-item>

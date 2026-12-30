@@ -19,21 +19,6 @@
       </template>
     </TaskDesktopNavigatorHeader>
 
-    <transition name="el-fade-in" mode="out-in">
-      <TaskDesktopBulkToolbar
-        v-if="selectionMode"
-        key="bulk-bar"
-        @bulk-disable="emit('bulk-disable')"
-        @bulk-enable="emit('bulk-enable')"
-        @bulk-more-command="emit('bulk-more-command', $event)"
-        @bulk-pause="emit('bulk-pause')"
-        @bulk-pin="emit('bulk-pin')"
-        @bulk-run="emit('bulk-run')"
-        @bulk-share="emit('bulk-share')"
-        @bulk-stop="emit('bulk-stop')"
-      />
-    </transition>
-
     <TaskSavedViews v-model:query="searchValue" v-model:status="statusValue" />
 
     <TaskDesktopTaskList
@@ -58,13 +43,35 @@
       @load-more="emit('load-more')"
       @more-actions="emit('more-actions', $event)"
       @run="emit('run', $event)"
+      @select-all="emit('select-all')"
       @select-task="emit('select-task', $event)"
       @selection-change="
         (task, selected) => emit('selection-change', task, selected)
       "
       @stop="emit('stop', $event)"
       @toggle-enable="(task, enabled) => emit('toggle-enable', task, enabled)"
-    />
+    >
+      <template #bulk-toolbar>
+        <transition name="el-fade-in-linear">
+          <TaskDesktopBulkToolbar
+            v-if="selectionMode"
+            :is-all-selected="isAllSelected"
+            :selected-count="selectedIds.length"
+            :total-count="tasks.length"
+            @bulk-disable="emit('bulk-disable')"
+            @bulk-enable="emit('bulk-enable')"
+            @bulk-more-command="emit('bulk-more-command', $event)"
+            @bulk-pause="emit('bulk-pause')"
+            @bulk-pin="emit('bulk-pin')"
+            @bulk-run="emit('bulk-run')"
+            @bulk-share="emit('bulk-share')"
+            @bulk-stop="emit('bulk-stop')"
+            @cancel-selection="emit('cancel-selection')"
+            @select-all="emit('select-all')"
+          />
+        </transition>
+      </template>
+    </TaskDesktopTaskList>
     <div
       v-if="!expanded"
       class="task-pane-resizer"
