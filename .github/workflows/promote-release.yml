@@ -23,6 +23,7 @@ jobs:
       - uses: actions/checkout@v6
         with:
           ref: main
+          fetch-depth: 0
           token: ${{ secrets.RELEASE_TOKEN }}
 
       - name: Verify Preview pointer and release
@@ -68,22 +69,44 @@ jobs:
             echo "$PANEL_TAG is already stable; continuing channel publication"
           fi
 
-      - name: Move Stable channel pointer
+      - name: Sync stable source and move Stable channel pointer
         env:
           PANEL_TAG: ${{ inputs.panel_tag }}
         run: |
           set -euo pipefail
+          git config user.name 'niupanel-release-bot'
+          git config user.email 'release-bot@users.noreply.github.com'
+          git fetch origin main --tags
+          git checkout -B main origin/main
+          TARGET_SHA=$(git rev-parse --verify "refs/tags/${PANEL_TAG}^{commit}")
+          PREVIEW_BACKUP=$(mktemp)
+          trap 'rm -f "$PREVIEW_BACKUP"' EXIT
+          cp release/channels/preview.json "$PREVIEW_BACKUP"
+          if ! git merge-base --is-ancestor "$TARGET_SHA" HEAD; then
+            if ! git merge --no-ff --no-commit "$TARGET_SHA"; then
+              NON_CHANNEL_CONFLICTS=$(git diff --name-only --diff-filter=U | grep -v '^release/channels/' || true)
+              if [ -n "$NON_CHANNEL_CONFLICTS" ]; then
+                echo "Unexpected merge conflicts outside release/channels/:" >&2
+                echo "$NON_CHANNEL_CONFLICTS" >&2
+                exit 1
+              fi
+            fi
+          fi
+          cp "$PREVIEW_BACKUP" release/channels/preview.json
           node - <<'NODE'
           const fs = require('node:fs')
-          const value = require('./release/channels/preview.json')
+          const value = JSON.parse(fs.readFileSync('release/channels/preview.json', 'utf8'))
           value.channel = 'stable'
           value.updated_at = new Date().toISOString()
           fs.writeFileSync('release/channels/stable.json', `${JSON.stringify(value, null, 2)}\n`)
           NODE
+          node scripts/verify-version-contract.mjs
+          node scripts/verify-update-channel-index.mjs release/channels/preview.json preview
           node scripts/verify-update-channel-index.mjs release/channels/stable.json stable
-          git config user.name 'niupanel-release-bot'
-          git config user.email 'release-bot@users.noreply.github.com'
-          git add release/channels/stable.json
-          git diff --cached --quiet || git commit -m "release: promote ${PANEL_TAG} to stable"
-          git pull --rebase origin main
-          git push origin HEAD:main
+          git add release/channels/preview.json release/channels/stable.json
+          if git rev-parse -q --verify MERGE_HEAD >/dev/null 2>&1 || ! git diff --cached --quiet; then
+            git commit -m "release: promote ${PANEL_TAG} to stable"
+            git push origin HEAD:main
+          else
+            echo "main already matches ${PANEL_TAG} and stable channel pointer"
+          fi
