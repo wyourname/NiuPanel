@@ -242,7 +242,7 @@ pub static SETTINGS_REGISTRY: LazyLock<HashMap<&'static str, SettingDef>> = Lazy
         },
         SettingDef {
             key: UV_PYTHON_MIRROR,
-            description: "UV Python Install Mirror",
+            description: "Python prebuilt runtime mirror URL",
             default_value: "https://gh-proxy.com/https://github.com/astral-sh/python-build-standalone/releases/download/".to_string(),
             validator: validate_url,
             env_var: Some("NIU_UV_PYTHON_MIRROR"),
@@ -251,7 +251,7 @@ pub static SETTINGS_REGISTRY: LazyLock<HashMap<&'static str, SettingDef>> = Lazy
         },
         SettingDef {
             key: UV_PYPI_MIRROR,
-            description: "UV PyPI Mirror",
+            description: "Python PyPI mirror URL",
             default_value: "https://pypi.tuna.tsinghua.edu.cn/simple".to_string(),
             validator: validate_url,
             env_var: Some("NIU_UV_PYPI_MIRROR"),
@@ -342,7 +342,7 @@ pub static SETTINGS_REGISTRY: LazyLock<HashMap<&'static str, SettingDef>> = Lazy
         },
         SettingDef {
             key: NPM_REGISTRY_MIRROR,
-            description: "pnpm package registry mirror URL",
+            description: "npm package registry mirror URL",
             default_value: "https://registry.npmmirror.com/".to_string(),
             validator: validate_url,
             env_var: Some("NPM_CONFIG_REGISTRY"),

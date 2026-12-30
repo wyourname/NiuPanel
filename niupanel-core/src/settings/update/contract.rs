@@ -145,7 +145,7 @@ pub(super) fn validate_update_channel_index(
         ("aarch64", "aarch64-unknown-linux-musl"),
         ("armv7", "armv7-unknown-linux-musleabihf"),
     ] {
-        // pnpm 12 bundles cover AMD64/ARM64; validate legacy ARMv7 assets when present.
+        // ARMv7 is built in Core releases; keep it optional for earlier two-architecture indexes.
         if architecture == "armv7" && !index.release.core.assets.contains_key(architecture) {
             continue;
         }

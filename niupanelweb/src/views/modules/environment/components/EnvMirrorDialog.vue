@@ -44,7 +44,7 @@
 import { useAppStore } from "@/stores/app";
 import { useMobileBackCloseAction } from "@/composables/useMobileBackCloseAction";
 import { computed, toRef, watch } from "vue";
-import { NODE_MIRRORS, NODE_DIST_MIRRORS, PYTHON_MIRRORS, UV_PYTHON_MIRRORS } from "@/constants/mirrors";
+import { NODE_MIRRORS, NODE_DIST_MIRRORS, PYTHON_MIRRORS, PYTHON_RUNTIME_MIRRORS } from "@/constants/mirrors";
 import { useEnvMirrorSettings } from "../composables/useEnvMirrorSettings";
 import type { EnvType } from "@/types";
 import EnvMirrorShellNotice from "./EnvMirrorShellNotice.vue";
@@ -57,7 +57,7 @@ const appStore = useAppStore();
 const visible = computed({ get: () => Boolean(props.modelValue), set: value => { if (!submitting.value) emit("update:modelValue", value); } });
 const { form, title, settings, error, loading, submitting, validationError, loadCurrentSettings, handleSubmit, cancelLoad } = useEnvMirrorSettings({ filterType: toRef(props, "filterType"), onClose: () => emit("update:modelValue", false) });
 const packagePresets = computed(() => props.filterType === "node" ? NODE_MIRRORS : PYTHON_MIRRORS);
-const runtimePresets = computed(() => props.filterType === "node" ? NODE_DIST_MIRRORS : UV_PYTHON_MIRRORS);
+const runtimePresets = computed(() => props.filterType === "node" ? NODE_DIST_MIRRORS : PYTHON_RUNTIME_MIRRORS);
 watch(() => [props.modelValue, props.filterType], () => {
   if (props.modelValue) void loadCurrentSettings();
   else cancelLoad();

@@ -41,6 +41,5 @@ ractor = "0.16.7"
 
 niupanel-common = { path = "../niupanel-common" }
 niupanel-entity = { path = "../niupanel-entity" }
-home = "0.5.12"
 sha2 = "0.11.3"
 hex = "0.4.3"

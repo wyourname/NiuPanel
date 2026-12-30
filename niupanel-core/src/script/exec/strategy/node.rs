@@ -183,7 +183,7 @@ mod tests {
     }
 
     #[test]
-    fn explicit_version_is_normalized_for_pnpm_runtime() {
+    fn explicit_version_is_normalized_for_node_runtime() {
         let strategy = NodeStrategy::new(Some("v22.1.0"), None);
 
         assert_eq!(strategy.runtime_version().unwrap(), "22.1.0");

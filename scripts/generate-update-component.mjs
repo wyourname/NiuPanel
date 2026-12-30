@@ -47,7 +47,7 @@ if (kind === 'core') {
   let canonical
   for (const [architecture, name, target] of targets) {
     const path = join(artifactsRoot, name)
-    // ARMv7 is optional for legacy releases; pnpm 12 ships only 64-bit Linux binaries.
+    // ARMv7 is built in Core releases; keep optional check for compatibility with earlier two-architecture artifacts.
     if (architecture === 'armv7' && !existsSync(path)) continue
     const manifest = archiveManifest(path, 'core-release.json')
     if (manifest.component !== 'core' || manifest.target !== target) {

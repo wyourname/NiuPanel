@@ -39,19 +39,6 @@ fn data_tools_dir() -> Option<PathBuf> {
         .filter(|p| p.is_dir())
 }
 
-fn pnpm_fallback_path() -> Option<PathBuf> {
-    if let Ok(pnpm_home) = std::env::var("PNPM_HOME") {
-        let path = PathBuf::from(pnpm_home).join("pnpm");
-        if is_usable_file(&path) {
-            return Some(path);
-        }
-    }
-
-    home::home_dir()
-        .map(|home| home.join(".local").join("share").join("pnpm").join("pnpm"))
-        .filter(|p| is_usable_file(p))
-}
-
 pub fn resolve_tool_path(tool_name: &str) -> Option<PathBuf> {
     if let Some(path) = env_tool_path(tool_name) {
         return Some(path);
@@ -72,19 +59,13 @@ pub fn resolve_tool_path(tool_name: &str) -> Option<PathBuf> {
         }
     }
 
-    if tool_name == "pnpm" {
-        if let Some(path) = pnpm_fallback_path() {
-            return Some(path);
-        }
-    }
-
     which::which(tool_name).ok()
 }
 
 pub fn require_tool_path(tool_name: &str, purpose: &str) -> Result<PathBuf> {
     resolve_tool_path(tool_name).ok_or_else(|| {
         AppError::Environment(format!(
-            "依赖 '{}' 不存在，无法用于{}。请确认 NiuPanel 发布包中的 tools/ 目录完整，或通过 PATH / NIUPANEL_TOOLS_DIR 提供该工具。",
+            "依赖 '{}' 不存在，无法用于{}。请确认该工具已安装，或通过 PATH / NIUPANEL_TOOLS_DIR 提供该工具。",
             tool_name, purpose
         ))
     })

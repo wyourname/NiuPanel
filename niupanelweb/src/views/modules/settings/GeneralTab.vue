@@ -106,7 +106,7 @@
 
       <div class="settings-form-grid grid grid-cols-1 md:grid-cols-2 gap-5">
         <div class="space-y-1.5">
-          <label class="label-xs">Python (UV) 镜像</label>
+          <label class="label-xs">Python 运行时镜像</label>
           <el-input
             v-model="form.uv_python_mirror"
             aria-label="Python 镜像"
@@ -115,7 +115,7 @@
           />
         </div>
         <div class="space-y-1.5">
-          <label class="label-xs">Node (pnpm runtime) 镜像</label>
+          <label class="label-xs">Node.js 运行时镜像</label>
           <el-input
             v-model="form.pnpm_node_dist_mirror"
             aria-label="Node 镜像"
@@ -124,10 +124,10 @@
           />
         </div>
         <div class="space-y-1.5">
-          <label class="label-xs">pnpm Registry 镜像</label>
+          <label class="label-xs">npm Registry 镜像</label>
           <el-input
             v-model="form.npm_registry_mirror"
-            aria-label="pnpm Registry 镜像"
+            aria-label="npm Registry 镜像"
             placeholder="https://registry.npmjs.org/"
             class="modern-input"
           />

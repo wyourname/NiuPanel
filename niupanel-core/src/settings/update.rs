@@ -870,12 +870,7 @@ fn stage_release_tools(package_root: &Path, release_root: &Path) -> Result<()> {
     }
     if source.join("fnm").exists() {
         return Err(AppError::ValidationError(
-            "Core 更新包不能再包含 fnm，请使用 pnpm 运行时工具".to_string(),
-        ));
-    }
-    if !source.join("pnpm").is_file() {
-        return Err(AppError::ValidationError(
-            "Core 更新包 tools 缺少 pnpm".to_string(),
+            "Core 更新包不能再包含 fnm".to_string(),
         ));
     }
 
@@ -1132,7 +1127,7 @@ mod tests {
     }
 
     #[test]
-    fn update_index_accepts_pnpm12_architectures_and_checks_legacy_arm_assets() {
+    fn update_index_accepts_two_and_three_architecture_core_assets() {
         let mut index = update_index_fixture();
         let mut legacy = index.release.core.assets.remove("armv7").unwrap();
         validate_update_channel_index(&index, "preview").unwrap();
@@ -1176,11 +1171,20 @@ mod tests {
         let release = tempfile::tempdir().unwrap();
         fs::create_dir_all(package.path().join("tools")).unwrap();
         fs::write(package.path().join("tools/fnm"), b"legacy").unwrap();
-        fs::write(package.path().join("tools/pnpm"), b"pnpm").unwrap();
 
         let error = stage_release_tools(package.path(), release.path()).unwrap_err();
 
         assert!(error.to_string().contains("fnm"));
+        assert!(!release.path().join("tools").exists());
+    }
+
+    #[test]
+    fn stage_release_tools_allows_packages_without_tools_dir() {
+        let package = tempfile::tempdir().unwrap();
+        let release = tempfile::tempdir().unwrap();
+
+        stage_release_tools(package.path(), release.path()).unwrap();
+
         assert!(!release.path().join("tools").exists());
     }
 }

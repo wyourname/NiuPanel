@@ -4,7 +4,6 @@ use crate::script::exec::dependency_lock::DependencyInstallLock;
 use crate::script::exec::executor::Executor;
 use crate::script::interpreter::python::PythonEnvironment;
 use crate::script::sdk_env;
-use crate::sys::tools::ToolService;
 use niupanel_common::config::Config;
 use niupanel_common::error::{AppError, Result};
 use std::collections::HashMap;
@@ -54,8 +53,6 @@ impl PythonStrategy {
 
 impl Executor for PythonStrategy {
     async fn prepare(&mut self) -> Result<()> {
-        ToolService::ensure_uv()?;
-
         if self
             .python_version
             .as_deref()

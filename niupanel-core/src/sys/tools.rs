@@ -9,10 +9,6 @@ use tokio::sync::mpsc::UnboundedSender;
 pub struct ToolService;
 
 impl ToolService {
-    pub fn ensure_uv() -> Result<PathBuf> {
-        niupanel_common::tools::require_tool_path("uv", "Python 环境管理")
-    }
-
     pub fn ensure_git() -> Result<PathBuf> {
         niupanel_common::tools::require_tool_path("git", "Git 同步")
     }

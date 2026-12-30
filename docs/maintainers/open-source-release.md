@@ -26,9 +26,14 @@ target*/
 
 Rotate any credentials, session keys, API keys, bot tokens, signing keys, or passwords that may ever have existed in those files. Treat historic values as compromised.
 
-## Third-party tools
+## Third-party runtime management
 
-Release and Magisk packages bundle `uv` plus pnpm; they must never bundle fnm. `scripts/prepare-runtime-tools.sh` prepares pnpm from pinned `@pnpm/exe` artifacts and verifies SHA-512 before packaging. NiuPanel's pnpm 12.9.1 bundles target AMD64 and ARM64; upstream no longer supplies ARMv7 binaries, so new Core/Docker releases omit ARMv7. Legacy ARMv7 release descriptors remain readable and verified when present. NiuPanel retains the same verified first-use bootstrap as a fallback when the bundled executable cannot run on the host. Keep these pins and checksums current, and include upstream notices whenever a release bundle redistributes third-party binaries.
+Core and Docker release packages no longer bundle external runtime tools (`uv`, `pnpm`, or `fnm`). NiuPanel downloads and SHA-256 verifies official prebuilt runtimes directly in Rust on first install:
+
+- **Python**: `astral-sh/python-build-standalone` `install_only.tar.gz` (supports `x86_64`/`aarch64` glibc & musl and `armv7` glibc), managed with standard `venv` and `pip`.
+- **Node.js**: official Node.js Linux prebuilt tarballs (including bundled `npm`), managed with each runtime's own `runtime/bin/node` and `runtime/lib/node_modules/npm/bin/npm-cli.js`.
+
+Because external `pnpm`/`uv` binaries are no longer required in Core packages, `publish-core.yml` builds all three Linux musl targets (`x86_64`, `aarch64`, and `armv7`). Earlier two-architecture channel indexes remain readable and verified for backward compatibility. Note that frontend development and CI builds in `niupanelweb/` continue to use `pnpm@12.9.1`.
 
 ## Publishing model
 
@@ -47,14 +52,12 @@ Release and Magisk packages bundle `uv` plus pnpm; they must never bundle fnm. `
 - 高级用法：`Publish Panel Release` 选择一个现有 `Core-v...` 与 `web-v...`，验证资产与兼容契约，把不可变组合描述附加到 Panel Release，然后原子更新一个通道指针。纯前端修复复用原 Core Tag。
 - `Promote Panel Release` 可将使用纯数字版本的 preview Panel Release 原地提升为 stable，**自动将该 `vX.Y.Z` Tag 的源码合并进 `main`**（保留 `main` 的 `release/channels/preview.json`），并把同一完整描述写入 `stable.json`；带 `-beta.N` 的预览版本不能改名，正式发布需创建新的纯数字 Panel Release。流程可安全重跑。
 - `main/release/channels` 是面板更新和 Docker 构建的唯一输入，每个 schema v2 文件只指向一个完整 Panel Release。
-- 本地 `./build.sh [amd64|arm64|all]` 仍可生成组合测试包；它不是线上通道索引或正式组件发布的来源。
-- `Publish Docker Image` 仅手动运行，使用所选分支的 Dockerfile，通道索引始终从 main 读取。它验证所选通道后构建多架构镜像，只推送 `docker/VERSION`（当前 `3.0.3`）与 `latest`，不创建 preview 标签。Panel/Web 的常规在线更新不需要重建镜像。
+- 本地 `./build.sh [amd64|arm64|armv7|all]` 仍可生成组合测试包；它不是线上通道索引或正式组件发布的来源。
+- `Publish Docker Image` 仅手动运行，使用所选分支的 Dockerfile，通道索引始终从 main 读取。它验证所选通道后构建多架构镜像，只推送 `docker/VERSION`（当前 `3.1.0`）与 `latest`，不创建 preview 标签。Panel/Web 的常规在线更新不需要重建镜像。
 - 新镜像内置的 Panel 版本只有在高于持久化 active 版本时才会由 Launcher 排队激活；因此重建同一 Docker 环境版本不会绕过 Panel Release 的不可变性或回退事务。
 - 发布资产和索引写入使用 `RELEASE_TOKEN`（fine-grained PAT，目标仓库 `Contents: Read and write`、`Workflows: Read and write`）。统一入口仅使用 `GITHUB_TOKEN` 创建组件 Tag，避免再次触发独立的 Tag 发布流水线；Docker 镜像仍按需手动发布。
 - Plugins: independently versioned packages; their manifests must declare their own license.
 - User data and imported scripts: never part of the source distribution.
-
-pnpm 12 迁移：开发镜像和运行时工具固定为 `12.9.1`。发布前使用 Docker 运行 `node --test scripts/update-components.test.mjs`，检查双架构产物及旧 ARMv7 索引的兼容性。旧客户端若强制要求索引包含三种架构，首次迁移须重建 Docker 容器或手动更新 Core，再使用新的双架构更新通道。
 
 统一发布的本地预检（不创建 Tag、不访问 GitHub 发布 API）：
 
