@@ -1,26 +1,51 @@
 <template>
-  <div class="h-full min-h-0">
-    <WorkspaceAppFrame
-      v-if="!appStore.isMobile"
-      content-class="overflow-hidden"
-    >
-      <template #toolbar>
-        <EnvironmentToolbar
-          v-model:filter-type="filterType"
-          :is-mobile="appStore.isMobile"
-          :loading="loading"
-          @create="createDialogVisible = true"
-          @open-jobs="jobListVisible = true"
-          @open-mirror="mirrorDialogVisible = true"
-        />
-      </template>
-
+  <div class="collection-workspace environment-workspace">
+    <h1 class="sr-only">运行环境</h1>
+    <EnvironmentToolbar
+      v-model:filter-type="filterType"
+      :is-mobile="appStore.isMobile"
+      :loading="loading"
+      @create="createDialogVisible = true"
+      @open-jobs="jobListVisible = true"
+      @open-mirror="mirrorDialogVisible = true"
+    />
+    <section class="collection-panel" aria-label="运行环境列表">
       <PullToRefresh
         :on-refresh="loadEnvironments"
-        disabled
+        :disabled="!appStore.isMobile"
         class="flex min-h-0 flex-1 flex-col"
       >
+        <div
+          v-if="environmentLoadError && !environments.length"
+          class="collection-empty"
+          role="alert"
+        >
+          <h2>运行环境未能加载</h2>
+          <p>{{ environmentLoadError }}</p>
+          <button
+            type="button"
+            class="collection-button"
+            @click="loadEnvironments"
+          >
+            重新加载
+          </button>
+        </div>
+        <div
+          v-else-if="environmentLoadError"
+          class="collection-load-error"
+          role="alert"
+        >
+          <span>{{ environmentLoadError }}</span
+          ><button
+            type="button"
+            class="collection-button"
+            @click="loadEnvironments"
+          >
+            重试
+          </button>
+        </div>
         <EnvTable
+          v-if="!environmentLoadError || environments.length"
           :data="filteredEnvironments"
           :loading="loading"
           @view-logs="handleViewLogs"
@@ -30,55 +55,17 @@
           @set-default="handleSetNodeDefault"
         />
       </PullToRefresh>
-
-      <template #status>
-        <div class="flex items-center justify-between gap-3">
-          <span>{{ environmentFilterLabel }} · {{ filteredEnvironments.length }} 个条目</span>
-          <span v-if="loading" class="text-primary">加载中</span>
-        </div>
-      </template>
-    </WorkspaceAppFrame>
-
-    <PageShell v-else compact>
-      <div class="module-panel flex min-h-0 flex-1 flex-col overflow-hidden">
-        <EnvironmentToolbar
-          v-model:filter-type="filterType"
-          :is-mobile="appStore.isMobile"
-          :loading="loading"
-          @create="createDialogVisible = true"
-          @open-jobs="jobListVisible = true"
-          @open-mirror="mirrorDialogVisible = true"
-        />
-
-        <EnvironmentSummaryBar
-          :count="filteredEnvironments.length"
-          :filter-type="filterType"
-          :is-mobile="appStore.isMobile"
-        />
-
-        <PullToRefresh
-          :on-refresh="loadEnvironments"
-          :disabled="!appStore.isMobile"
-          class="flex min-h-0 flex-1 flex-col"
-        >
-          <EnvTable
-            :data="filteredEnvironments"
-            :loading="loading"
-            @view-logs="handleViewLogs"
-            @manage-packages="showPackages"
-            @delete="deleteEnvironment"
-            @create="handleRestoreEnvironment"
-            @set-default="handleSetNodeDefault"
-          />
-        </PullToRefresh>
-      </div>
-    </PageShell>
-
+      <footer class="collection-status">
+        <span
+          >{{ environmentFilterLabel }} ·
+          {{ filteredEnvironments.length }} 个环境</span
+        ><span v-if="loading" role="status">正在读取…</span>
+      </footer>
+    </section>
     <EnvJobListDialog
       v-model="jobListVisible"
       @show-log="showInstallLogDialog"
     />
-
     <EnvCreateDialog
       v-model="createDialogVisible"
       :default-env-type="filterType === 'node' ? 'node' : 'python'"
@@ -106,7 +93,10 @@
 
 <script setup lang="ts">
 import { getJobLogContent } from "@/api/jobs";
-import { createLogConnection, type LogConnectionState } from "@/utils/logConnection";
+import {
+  createLogConnection,
+  type LogConnectionState,
+} from "@/utils/logConnection";
 import { ref, onMounted, onUnmounted, nextTick, computed, watch } from "vue";
 import { useRoute } from "vue-router";
 import { ElMessage, ElMessageBox } from "element-plus";
@@ -115,8 +105,6 @@ import { getJob } from "../../api/jobs";
 import request from "../../utils/request";
 import { useAppStore } from "../../stores/app";
 import PullToRefresh from "../../components/common/PullToRefresh.vue";
-import PageShell from "../../components/common/PageShell.vue";
-import WorkspaceAppFrame from "../../components/workspace/WorkspaceAppFrame.vue";
 import type { Env, EnvType, InstallableEnvType, LogViewerRef } from "@/types";
 
 // Sub-components
@@ -126,13 +114,13 @@ import EnvCreateDialog from "./environment/components/EnvCreateDialog.vue";
 import EnvLogDialog from "./environment/components/EnvLogDialog.vue";
 import EnvMirrorDialog from "./environment/components/EnvMirrorDialog.vue";
 import EnvPackageManagerDialog from "./environment/components/EnvPackageManagerDialog.vue";
-import EnvironmentSummaryBar from "./environment/components/EnvironmentSummaryBar.vue";
 import EnvironmentToolbar from "./environment/components/EnvironmentToolbar.vue";
 
 const appStore = useAppStore();
 const route = useRoute();
 
 const loading = ref(false);
+const environmentLoadError = ref("");
 const environments = ref<Env[]>([]);
 const filterType = ref<EnvType>("python");
 const searchQuery = ref("");
@@ -170,7 +158,7 @@ const logDialogVisible = ref(false);
 const currentLogTitle = ref("");
 const logDialogRef = ref<LogViewerRef | null>(null);
 let eventSource: ReturnType<typeof createLogConnection> | null = null;
-const logConnectionState = ref<LogConnectionState>('idle');
+const logConnectionState = ref<LogConnectionState>("idle");
 const retryLogConnection = () => eventSource?.retry();
 const pendingEnvironmentJobs = new Set<number>();
 let environmentJobTimer: ReturnType<typeof setTimeout> | undefined;
@@ -183,20 +171,23 @@ const pollEnvironmentJobs = async () => {
   checkingEnvironmentJobs = true;
   clearTimeout(environmentJobTimer);
   let changed = false;
-  await Promise.allSettled([...pendingEnvironmentJobs].map(async id => {
-    const response = await getJob(id);
-    if (!["Pending", "Running"].includes(response.data.status)) {
-      pendingEnvironmentJobs.delete(id);
-      for (const [key, jobId] of restoringEnvironments) {
-        if (jobId === id) restoringEnvironments.delete(key);
+  await Promise.allSettled(
+    [...pendingEnvironmentJobs].map(async (id) => {
+      const response = await getJob(id);
+      if (!["Pending", "Running"].includes(response.data.status)) {
+        pendingEnvironmentJobs.delete(id);
+        for (const [key, jobId] of restoringEnvironments) {
+          if (jobId === id) restoringEnvironments.delete(key);
+        }
+        changed = true;
       }
-      changed = true;
-    }
-  }));
+    }),
+  );
   checkingEnvironmentJobs = false;
   if (disposed) return;
   if (changed) void loadEnvironments();
-  if (pendingEnvironmentJobs.size) environmentJobTimer = setTimeout(pollEnvironmentJobs, 2000);
+  if (pendingEnvironmentJobs.size)
+    environmentJobTimer = setTimeout(pollEnvironmentJobs, 2000);
 };
 
 const handleEnvironmentCreated = (id: number | string, name: string) => {
@@ -212,11 +203,12 @@ const clearLogViewer = () => {
 
 const loadEnvironments = async () => {
   loading.value = true;
+  environmentLoadError.value = "";
   try {
     const res = await envApi.getEnvironments();
     environments.value = res.data;
   } catch (error) {
-    ElMessage.error("加载环境列表失败");
+    environmentLoadError.value = "运行环境未能加载，请检查连接后重试。";
   } finally {
     loading.value = false;
   }
@@ -247,11 +239,16 @@ const handleRestoreEnvironment = async (env: Env) => {
   try {
     const envType: InstallableEnvType =
       env.env_type === "node" ? "node" : "python";
-    const response = await envApi.createEnvironment({ version: env.version }, envType);
+    const response = await envApi.createEnvironment(
+      { version: env.version },
+      envType,
+    );
     restoringEnvironments.set(key, response.data);
     handleEnvironmentCreated(response.data, `恢复环境 · ${env.name}`);
     ElMessage.success("恢复任务已提交");
-  } catch (e) { restoringEnvironments.delete(key); }
+  } catch (e) {
+    restoringEnvironments.delete(key);
+  }
 };
 
 const handleSetNodeDefault = async (env: Env) => {
@@ -273,10 +270,20 @@ const showInstallLogDialog = (id: number | string, name: string) => {
     if (eventSource) eventSource.close();
 
     eventSource = createLogConnection({
-      open: () => new EventSource(`${request.defaults.baseURL}/jobs/${encodeURIComponent(id)}/logs`, { withCredentials: true }),
-      readMissing: async (offset, limit) => (await getJobLogContent(id, offset, limit)).data,
-      write: (content, reset) => { if (reset) logDialogRef.value?.reset?.(); logDialogRef.value?.write?.(content); },
-      status: state => { logConnectionState.value = state; },
+      open: () =>
+        new EventSource(
+          `${request.defaults.baseURL}/jobs/${encodeURIComponent(id)}/logs`,
+          { withCredentials: true },
+        ),
+      readMissing: async (offset, limit) =>
+        (await getJobLogContent(id, offset, limit)).data,
+      write: (content, reset) => {
+        if (reset) logDialogRef.value?.reset?.();
+        logDialogRef.value?.write?.(content);
+      },
+      status: (state) => {
+        logConnectionState.value = state;
+      },
     });
   });
 };
@@ -291,7 +298,10 @@ const handleJobFinished = () => {
 };
 
 watch(logDialogVisible, (visible) => {
-  if (!visible) { eventSource?.close(); eventSource = null; }
+  if (!visible) {
+    eventSource?.close();
+    eventSource = null;
+  }
 });
 
 watch(

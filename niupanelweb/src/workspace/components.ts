@@ -8,6 +8,7 @@ type WorkspaceComponentModule = Promise<{ default: Component }>;
  * emits one lazy chunk per application instead of one eager copy per shell.
  */
 export const workspaceAppLoaders = {
+  apps: () => import("@/views/modules/Apps.vue"),
   overview: () => import("@/views/modules/overview/index.vue"),
   tasks: () => import("@/views/modules/Tasks.vue"),
   variables: () => import("@/views/modules/Variables.vue"),

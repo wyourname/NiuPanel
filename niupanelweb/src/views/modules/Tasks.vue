@@ -11,8 +11,6 @@
         v-model:script-content="scriptContent"
         v-model:show-search="showSearch"
         :ref="setDesktopWorkspaceRef"
-        :is-mobile="appStore.isMobile"
-        :all-tasks="taskStore.tasks"
         :loading="taskStore.loading"
         :log-progress-value="logProgressValue"
         :log-qr-code-data="logQrCodeData"
@@ -31,9 +29,9 @@
         :timeline-has-more="timelineHasMore"
         :timeline-loading="timelineLoading"
         :timeline-page="timelinePage"
-        :total-tasks="taskStore.tasks.length"
+        :total-tasks="taskStore.total"
         @action="handleAction"
-        @back="selectedTaskId = null"
+        @back="closeTask"
         @bulk-disable="handleBulkDisable"
         @bulk-enable="handleBulkEnable"
         @bulk-more-command="handleBulkMoreCommand"
@@ -44,7 +42,7 @@
         @bulk-stop="handleBulkStop"
         @cancel-selection="handleCancelSelection"
         @context-command="handleContextCommand"
-        @create="openCreate(environments)"
+        @create="openCreate()"
         @delete="handleDelete"
         @detail-command="handleMoreCommand"
         @edit="openEdit"
@@ -58,7 +56,7 @@
         @save-script="saveScriptContent"
         @script-editor-mount="handleScriptEditorMount"
         @select-all="handleSelectAll"
-        @select-task="selectTask"
+        @select-task="handleTaskOpen"
         @select-timeline="selectTimelineRun"
         @selection-change="handleMobileSelection"
         @stop="taskStore.stopTask"
@@ -76,11 +74,9 @@
     <template v-else>
       <TaskMobileWorkspace
         v-model:action-sheet-visible="actionSheetVisible"
-        v-model:create-action-sheet-visible="createActionSheetVisible"
         v-model:search-query="searchQuery"
         v-model:status-filter="statusFilter"
         :current-active-task="currentActiveTask"
-        :all-tasks="taskStore.tasks"
         :filtered-task-count="filteredTasks.length"
         :loading="taskStore.loading"
         :no-more="taskStore.noMore"
@@ -89,14 +85,14 @@
         :selected-tasks="selectedTasks"
         :selection-mode="selectionMode"
         :tasks="sortedTasks"
-        :total-tasks="taskStore.tasks.length"
+        :total-tasks="taskStore.total"
         @bulk-command="handleBulkCommand"
         @bulk-delete="handleBulkDelete"
         @bulk-pause="handleBulkPause"
         @bulk-run="handleBulkRun"
         @bulk-stop="handleBulkStop"
         @cancel-selection="handleCancelSelection"
-        @create="openCreate(environments)"
+        @create="openCreate()"
         @delete="handleDelete"
         @disable="handleTaskDisable"
         @edit="openEdit"
@@ -111,6 +107,7 @@
         @pause="taskStore.pauseTask"
         @pin="taskStore.pinTask"
         @quick-create="openQuickCreate"
+        @start-selection="selectionMode = true"
         @resume="taskStore.resumeTask"
         @run="taskStore.runTask"
         @select-all="handleSelectAll"
@@ -158,27 +155,22 @@
       v-model:enable-random="enableRandom"
       v-model:expand-log-qr="expandLogQr"
       v-model:history-log-visible="historyLogVisible"
-      v-model:quick-create-url="quickCreateForm.url"
-      v-model:quick-create-visible="quickCreateVisible"
       v-model:random-config="randomConfig"
       v-model:script-editor-content="scriptEditorContent"
       v-model:script-editor-visible="scriptEditorVisible"
       v-model:share-visible="shareVisible"
       v-model:variable-editor-visible="variableEditorVisible"
-      v-model:wizard-visible="wizardVisible"
       :cron-saving="cronSaving"
       :current-script-task="currentScriptTask"
       :current-task-for-variables="currentTaskForVariables"
       :dialog-editor-language="dialogEditorLanguage"
       :dialog-editor-options="dialogEditorOptions"
-      :editing-task="editingTask"
       :editor-word-wrap="editorWordWrap"
       :history-log-content="historyLogContent"
       :history-log-loading="historyLogLoading"
       :history-log-run-id="historyLogRunId"
       :is-mobile="appStore.isMobile"
       :log-qr-code-data="logQrCodeData"
-      :quick-creating="quickCreating"
       :script-editor-loading="scriptEditorLoading"
       :script-editor-ready="scriptEditorReady"
       :tasks-to-share="tasksToShare"
@@ -189,18 +181,18 @@
       @script-opened="onScriptDrawerOpened"
       @script-request-close="closeScriptEditor"
       @script-save="saveScript"
-      @submit-quick-create="handleQuickCreate"
       @toggle-word-wrap="toggleEditorWordWrap"
       @variable-success="handleVariableEditSuccess"
-      @wizard-success="handleWizardSuccess"
     />
   </div>
 </template>
 
 <script setup lang="ts">
+import { useRoute } from "vue-router";
 import { computed, ref, watch } from "vue";
 import { useMobileBackCloseAction } from "@/composables/useMobileBackCloseAction";
 import { ElMessage } from "element-plus";
+import type { Task } from "@/types";
 import { useTaskStore } from "../../stores/tasks";
 import { useAppStore } from "../../stores/app";
 import { useWorkspaceStore } from "../../stores/workspace";
@@ -211,7 +203,6 @@ import {
 import { useTaskActions } from "../../composables/useTaskActions";
 import { useTaskCronEditor } from "../../composables/useTaskCronEditor";
 import { useTaskLogWorkspace } from "../../composables/useTaskLogWorkspace";
-import { useTaskQuickCreate } from "../../composables/useTaskQuickCreate";
 import { useTaskScriptWorkspace } from "../../composables/useTaskScriptWorkspace";
 import { useTasksPageCommands } from "../../composables/useTasksPageCommands";
 import { useTasksPageLifecycle } from "../../composables/useTasksPageLifecycle";
@@ -239,24 +230,20 @@ const isTaskDesktopLayoutExpose = (
   instance: unknown,
 ): instance is TaskDesktopLayoutExpose => {
   return (
-    typeof instance === "object" &&
-    instance !== null &&
-    "focus" in instance
+    typeof instance === "object" && instance !== null && "focus" in instance
   );
 };
 
 const {
   actionSheetVisible,
   activeDetailTab,
-  createActionSheetVisible,
   currentActiveTask,
   currentTask,
-  environments,
-  fetchEnvironments,
   filteredTasks,
   searchQuery,
   selectedTaskId,
   selectTask,
+  closeTask,
   selectionMode,
   sortedTasks,
   statusFilter,
@@ -267,8 +254,6 @@ const {
 const {
   selectedIds,
   selectedTasks,
-  wizardVisible,
-  editingTask,
   logVisible,
   currentLogTask,
   shareVisible,
@@ -286,7 +271,6 @@ const {
   handleToggleEnable,
   openCreate,
   openEdit,
-  handleWizardSuccess,
   openLogs,
   handleEditScript,
   saveScript,
@@ -309,11 +293,18 @@ const {
 useMobileBackCloseAction({
   appStore,
   visible: computed(() => selectionMode.value || selectedIds.value.length > 0),
-  close: () => { clearAllSelection(); selectionMode.value = false; },
+  close: () => {
+    clearAllSelection();
+    selectionMode.value = false;
+  },
 });
-for (const visible of [actionSheetVisible, createActionSheetVisible]) {
-  useMobileBackCloseAction({ appStore, visible, close: () => { visible.value = false; } });
-}
+useMobileBackCloseAction({
+  appStore,
+  visible: actionSheetVisible,
+  close: () => {
+    actionSheetVisible.value = false;
+  },
+});
 
 const {
   cronEditVisible,
@@ -325,13 +316,7 @@ const {
   saveCron,
 } = useTaskCronEditor(taskStore.refreshTasks);
 
-const {
-  quickCreateVisible,
-  quickCreating,
-  quickCreateForm,
-  openQuickCreate,
-  handleQuickCreate,
-} = useTaskQuickCreate(taskStore.refreshTasks);
+const openQuickCreate = () => openCreate({ sourceMode: "url" });
 
 const {
   dialogEditorLanguage,
@@ -396,6 +381,11 @@ const {
   currentLogTask,
   currentTask,
 });
+
+const handleTaskOpen = (task: Task) => {
+  if (appStore.isMobile) selectTask(task);
+  else workspaceStore.openTaskLogWindow(task);
+};
 
 const setDesktopWorkspaceRef = (instance: unknown) => {
   if (!isTaskDesktopLayoutExpose(instance)) {
@@ -479,10 +469,7 @@ const handleWorkspaceTaskCommand = async (
     if (appStore.isMobile) return;
 
     if (command.type === "create") {
-      if (environments.value.length === 0) {
-        await fetchEnvironments();
-      }
-      openCreate(environments.value);
+      openCreate();
       return;
     }
 
@@ -497,12 +484,7 @@ const handleWorkspaceTaskCommand = async (
         return;
       }
 
-      if (environments.value.length === 0) {
-        await fetchEnvironments();
-      }
-
-      openCreate(environments.value, {
-        scriptSourceMode: "upload",
+      openCreate({
         uploadedFile: command.uploadedFile,
       });
       return;
@@ -516,16 +498,11 @@ const handleWorkspaceTaskCommand = async (
 
     if (command.type === "edit") openEdit(task);
     else if (command.type === "cron") openCronEditor(task);
-    else if (command.type === "select") {
-      selectTask(task);
-      activeDetailTab.value = "log";
-    } else if (command.type === "script") {
-      selectTask(task);
-      activeDetailTab.value = "script";
-    } else if (command.type === "variables") {
-      selectTask(task);
-      activeDetailTab.value = "var";
-    }
+    else if (command.type === "select") workspaceStore.openTaskLogWindow(task);
+    else if (command.type === "script")
+      workspaceStore.openTaskEditorWindow(task, "script");
+    else if (command.type === "variables")
+      workspaceStore.openTaskEditorWindow(task, "variables");
   } finally {
     workspaceTaskCommands.clear?.(command.id);
   }
@@ -539,30 +516,49 @@ watch(
   { immediate: true },
 );
 
+const route = useRoute();
+watch(
+  () =>
+    [
+      route.name,
+      route.query.task,
+      currentTask.value?.id,
+      appStore.isMobile,
+    ] as const,
+  () => {
+    if (
+      route.name !== "tasks" ||
+      !currentTask.value ||
+      Number(route.query.task) !== currentTask.value.id
+    )
+      return;
+    if (appStore.isMobile) openLogs(currentTask.value);
+    else {
+      workspaceStore.openTaskLogWindow(currentTask.value);
+      closeTask();
+    }
+  },
+);
+
 useTasksPageLifecycle({
   activeDetailTab,
   closeLogStream,
   connectLogStream,
   currentTask,
-  environments,
-  fetchEnvironments,
   fetchRunTimeline,
   loadScriptContent,
   logSearchQuery,
   logViewRef,
   logVisible,
-  openCreate,
   openQuickCreate,
   resetLogArtifacts,
   searchQuery,
   selectedHistoryRunId,
   selectedIds,
-  selectedTaskId,
   selectionMode,
   statusFilter,
   taskStore,
 });
-
 </script>
 
 <style>
@@ -578,5 +574,4 @@ useTasksPageLifecycle({
   font-size: 11px;
   font-weight: 600;
 }
-
 </style>

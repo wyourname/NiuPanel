@@ -1,111 +1,140 @@
 <template>
-  <div class="task-wizard flex min-h-0 flex-1 flex-col" :aria-busy="initializing || submitting">
-    <div class="shrink-0 border-b border-light px-4 py-3 md:px-6">
-      <div class="grid grid-cols-3 overflow-hidden rounded-md border border-light bg-base/60">
-        <button
-          v-for="(step, index) in stepItems"
-          type="button"
-          :disabled="initializing || submitting || (!isEdit && index > activeStep)"
-          :aria-current="index === activeStep ? 'step' : undefined"
-          @click="activeStep = index"
-          :key="step.label"
-          class="flex min-h-11 min-w-0 items-center justify-center gap-2 border-r border-light px-2 py-2.5 last:border-r-0 disabled:cursor-default focus-visible:outline-2 focus-visible:outline-primary"
-          :class="index === activeStep ? 'bg-card text-primary' : index < activeStep ? 'text-default' : 'text-muted'"
-        >
-          <span
-            class="h-6 w-6 shrink-0 rounded text-[11px] font-bold flex-center"
-            :class="index <= activeStep ? 'accent-subtle' : 'bg-soft text-muted'"
-          >
-            <span v-if="index < activeStep" class="i-ep-check"></span>
-            <span v-else>{{ index + 1 }}</span>
-          </span>
-          <span class="min-w-0 text-xs font-semibold">{{ step.label }}</span>
-        </button>
-      </div>
-    </div>
-
-    <!-- Content Area (Scrollable) -->
-    <div class="task-wizard-content min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-4 py-5 custom-scrollbar md:px-6"
-      v-loading="initializing">
-      <!-- Step 1: Script Config -->
-      <TaskWizardScriptStep
-        v-show="activeStep === 0"
-        v-model:command="form.command"
-        v-model:path="form.path"
-        v-model:script-source-mode="scriptSourceMode"
-        v-model:search-query="searchQuery"
-        :browser-items="browserItems"
-        :browser-loading="browserLoading"
-        :current-path="currentPath"
-        :path-parts="pathParts"
-        :uploaded-file="uploadedFile"
-        @browser-item-click="handleBrowserItemClick"
-        @clear-uploaded-file="uploadedFile = null"
-        @navigate="navigate"
-        @navigate-up="navigateUp"
-        @script-upload="handleScriptUpload"
-      />
-
-      <!-- Step 2: Basic Details -->
-      <TaskWizardDetailsStep
-        v-show="activeStep === 1"
-        ref="detailsStepRef"
-        v-model:cron-description="cronDescription"
-        v-model:cron-valid="cronValid"
-        :all-tasks="allTasks"
-        :form="form"
-        :initial-task-id="props.initialData?.id"
-      />
-
-      <!-- Step 3: Environment & Vars -->
-      <TaskWizardEnvironmentStep
-        v-show="activeStep === 2"
-        v-model:variable-mode="variableMode"
-        v-model:variables-bulk="variablesBulk"
-        :form="form"
-        :node-versions="nodeVersions"
-        :python-versions="pythonVersions"
-        :variables-list="variablesList"
-      />
-    </div>
-
-    <!-- Footer -->
+  <div
+    class="task-wizard task-composer"
+    :aria-busy="initializing || validating || submitting"
+  >
     <div
-      class="flex shrink-0 items-center justify-between border-t border-light bg-card px-4 py-3 md:px-6"
+      class="task-wizard-content task-composer-content custom-scrollbar"
+      v-loading="initializing"
     >
-      <div class="flex gap-3">
-        <ToolbarButton v-if="activeStep > 0 && !isEdit" :disabled="submitting" @click="activeStep--">
-          <template #icon><div class="i-ep-arrow-left"></div></template>
-          上一步
-        </ToolbarButton>
-        <ToolbarButton v-else :disabled="submitting" variant="soft" @click="emit('cancel')">取消</ToolbarButton>
-      </div>
-
-      <div class="flex gap-3">
-        <ToolbarButton v-if="activeStep < 2 && !isEdit" :disabled="initializing || submitting" variant="primary" @click="handleNext">
-          下一步
-          <template #icon><div class="i-ep-arrow-right"></div></template>
-        </ToolbarButton>
-        <ToolbarButton
-          v-if="activeStep === 2 || isEdit"
-          variant="primary"
-          :disabled="initializing || submitting"
-          @click="handleSubmit"
-          class="!px-8"
+      <section
+        ref="sourcePane"
+        class="task-composer-source custom-scrollbar"
+        :aria-labelledby="`${composerId}-source`"
+      >
+        <header class="composer-section-heading">
+          <h2 :id="`${composerId}-source`">脚本来源</h2>
+        </header>
+        <TaskWizardScriptStep
+          v-model:script-url="scriptUrl"
+          :allow-url="!isEdit"
+          :url-error="sourceError"
+          v-model:command="form.command"
+          v-model:path="form.path"
+          v-model:script-source-mode="scriptSourceMode"
+          v-model:search-query="searchQuery"
+          :browser-items="browserItems"
+          :browser-loading="browserLoading"
+          :current-path="currentPath"
+          :path-parts="pathParts"
+          :uploaded-file="uploadedFile"
+          @browser-item-click="handleBrowserItemClick"
+          @clear-uploaded-file="uploadedFile = null"
+          @navigate="navigate"
+          @navigate-up="navigateUp"
+          @script-upload="handleScriptUpload"
+        />
+        <p
+          v-if="sourceError && scriptSourceMode !== 'url'"
+          class="composer-source-error"
+          role="alert"
         >
-          <template #icon><div class="i-ep-check"></div></template>
-          {{ submitting ? "提交中..." : isEdit ? "保存修改" : "立即创建" }}
-        </ToolbarButton>
-      </div>
+          {{ sourceError }}
+        </p>
+      </section>
+      <section
+        ref="configPane"
+        class="task-composer-config custom-scrollbar"
+        :aria-labelledby="`${composerId}-config`"
+      >
+        <header class="composer-section-heading">
+          <h2 :id="`${composerId}-config`">运行配置</h2>
+        </header>
+        <TaskWizardDetailsStep
+          ref="detailsStepRef"
+          v-model:cron-description="cronDescription"
+          v-model:cron-valid="cronValid"
+          :all-tasks="allTasks"
+          :form="form"
+          :initial-task-id="props.initialData?.id"
+        >
+          <template #runtime>
+            <TaskWizardEnvironmentStep
+              section="runtime"
+              v-model:variable-mode="variableMode"
+              v-model:variables-bulk="variablesBulk"
+              :form="form"
+              :node-versions="nodeVersions"
+              :python-versions="pythonVersions"
+              :variables-list="variablesList"
+              @environment-installed="refreshEnvironments"
+              @runtime-busy="runtimeInstalling = $event"
+            />
+          </template>
+        </TaskWizardDetailsStep>
+        <TaskWizardEnvironmentStep
+          section="options"
+          v-model:variable-mode="variableMode"
+          v-model:variables-bulk="variablesBulk"
+          :form="form"
+          :node-versions="nodeVersions"
+          :python-versions="pythonVersions"
+          :variables-list="variablesList"
+        />
+      </section>
     </div>
+    <footer class="task-composer-footer">
+      <p
+        v-if="submitError"
+        class="task-composer-hint composer-source-error"
+        role="alert"
+      >
+        {{ submitError }}
+      </p>
+      <div class="task-composer-buttons ml-auto">
+        <ToolbarButton
+          :disabled="submitting || validating"
+          variant="soft"
+          @click="emit('cancel')"
+          >取消</ToolbarButton
+        ><ToolbarButton
+          variant="primary"
+          :disabled="
+            initializing || submitting || validating || runtimeInstalling
+          "
+          @click="handleSubmit"
+          ><template #icon><span class="i-ep-check"></span></template
+          >{{
+            submitting
+              ? scriptSourceMode === "url"
+                ? "下载并创建中…"
+                : "保存中…"
+              : isEdit
+                ? "保存修改"
+                : "创建任务"
+          }}</ToolbarButton
+        >
+      </div>
+    </footer>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref, watch } from "vue";
-import { ElMessage } from "element-plus";
+import {
+  computed,
+  onMounted,
+  onUnmounted,
+  reactive,
+  ref,
+  useId,
+  watch,
+} from "vue";
+import { ElMessage, ElMessageBox } from "element-plus";
 import {
   createTaskWizardForm,
+  getTaskScriptUrl,
+  inferScriptEnvironment,
+  validateTaskScriptUrl,
   type TaskWizardScriptSourceMode,
 } from "../../composables/taskWizardHelpers";
 import {
@@ -126,6 +155,7 @@ type TaskWizardDetailsStepExpose = {
 
 const props = defineProps<{
   initialData?: TaskWizardInitialData;
+  sourceRequest?: { mode: TaskWizardScriptSourceMode };
 }>();
 
 const emit = defineEmits<{
@@ -133,28 +163,39 @@ const emit = defineEmits<{
   (e: "cancel"): void;
 }>();
 
-const stepItems = [
-  { label: "脚本来源" },
-  { label: "任务配置" },
-  { label: "环境与变量" },
-];
+const composerId = useId();
 const initialData = computed(() => props.initialData);
 
 // State
 
-const activeStep = ref(props.initialData?.id ? 1 : 0);
 const initializing = ref(true);
+const runtimeInstalling = ref(false);
+const validating = ref(false);
+const sourceError = ref("");
+const sourcePane = ref<HTMLElement | null>(null);
+const configPane = ref<HTMLElement | null>(null);
+const sourceRuntime = new Map<
+  TaskWizardScriptSourceMode,
+  { env_type: string; env_version: string }
+>();
 
 const cronDescription = ref("");
 const cronValid = ref(true);
 
 const scriptSourceMode = ref<TaskWizardScriptSourceMode>("upload");
+const scriptUrl = ref("");
 
 const isEdit = computed(() => !!initialData.value?.id);
 
 // Form Data
 
 const form = reactive(createTaskWizardForm());
+watch(
+  () => form.env_type,
+  () => {
+    runtimeInstalling.value = false;
+  },
+);
 
 const detailsStepRef = ref<TaskWizardDetailsStepExpose | null>(null);
 
@@ -166,14 +207,19 @@ const {
   variablesList,
 } = useTaskWizardVariables();
 
-const { allTasks, loadWizardData, nodeVersions, pythonVersions } =
-  useTaskWizardData({
-    form,
-    initialData,
-    isEdit,
-    scriptSourceMode,
-    setVariables,
-  });
+const {
+  allTasks,
+  loadWizardData,
+  refreshEnvironments,
+  nodeVersions,
+  pythonVersions,
+} = useTaskWizardData({
+  form,
+  initialData,
+  isEdit,
+  scriptSourceMode,
+  setVariables,
+});
 
 const {
   applyUploadedFile,
@@ -194,15 +240,52 @@ const {
   pythonVersions,
 });
 
-const { submit, submitting } = useTaskWizardSubmit({
+const { submit, submitting, submitError } = useTaskWizardSubmit({
   form,
   getSubmitVariables,
   initialData,
   isEdit,
-  onSuccess: () => emit("success"),
+  onSuccess: () => {
+    initialSnapshot.value = snapshot();
+    emit("success");
+  },
   scriptSourceMode,
   uploadedFile,
+  scriptUrl,
 });
+
+const initialSnapshot = ref("");
+const snapshot = () =>
+  JSON.stringify({
+    form,
+    variables: getSubmitVariables(),
+    source: scriptSourceMode.value,
+    url: scriptUrl.value,
+    upload: uploadedFile.value?.name,
+  });
+const dirty = computed(
+  () => !initializing.value && initialSnapshot.value !== snapshot(),
+);
+const confirmClose = async () => {
+  if (submitting.value || validating.value) return false;
+  if (!dirty.value) return true;
+  try {
+    await ElMessageBox.confirm("放弃未保存的任务配置？", "关闭任务配置", {
+      confirmButtonText: "放弃修改",
+      cancelButtonText: "继续编辑",
+      type: "warning",
+    });
+    return true;
+  } catch {
+    return false;
+  }
+};
+const beforeUnload = (event: BeforeUnloadEvent) => {
+  if (dirty.value) event.preventDefault();
+};
+onMounted(() => window.addEventListener("beforeunload", beforeUnload));
+onUnmounted(() => window.removeEventListener("beforeunload", beforeUnload));
+defineExpose({ confirmClose });
 
 const init = async () => {
   await loadWizardData();
@@ -213,80 +296,250 @@ const init = async () => {
     applyUploadedFile(initialUploadedFile);
   }
 
+  if (props.sourceRequest && !isEdit.value)
+    scriptSourceMode.value = props.sourceRequest.mode;
+
   if (scriptSourceMode.value === "file") {
     await navigate("");
   }
   initializing.value = false;
+  initialSnapshot.value = snapshot();
 };
 
-watch(scriptSourceMode, (newVal) => {
-  if (newVal === "file" && browserItems.value.length === 0) {
-    navigate("");
-  }
-
-  // Clear mutually exclusive fields when switching modes
-
-  if (newVal === "file" || newVal === "upload") form.command = "";
-
-  if (newVal === "command") form.path = "";
+watch(
+  () => props.sourceRequest,
+  (request) => {
+    if (request && !isEdit.value && !initializing.value)
+      scriptSourceMode.value = request.mode;
+  },
+);
+const urlFilename = computed(() => {
+  if (validateTaskScriptUrl(scriptUrl.value)) return "";
+  return getTaskScriptUrl(scriptUrl.value)?.filename || "";
 });
+let suggestedUrlName = "";
+watch(urlFilename, (filename) => {
+  if (!filename || scriptSourceMode.value !== "url") return;
+  if (!form.name.trim() || form.name === suggestedUrlName) form.name = filename;
+  suggestedUrlName = filename;
+  Object.assign(
+    form,
+    inferScriptEnvironment(filename, pythonVersions.value, nodeVersions.value),
+  );
+});
+watch(scriptSourceMode, (next, previous) => {
+  sourceError.value = "";
+  submitError.value = "";
+  if (initializing.value) return;
+  if (next === "file" && browserItems.value.length === 0) void navigate("");
+  sourceRuntime.set(previous, {
+    env_type: form.env_type,
+    env_version: form.env_version,
+  });
+  const saved = sourceRuntime.get(next);
+  if (saved) Object.assign(form, saved);
+  else if (next === "url" && urlFilename.value)
+    Object.assign(
+      form,
+      inferScriptEnvironment(
+        urlFilename.value,
+        pythonVersions.value,
+        nodeVersions.value,
+      ),
+    );
+  else if (next === "command" && !isEdit.value) {
+    form.env_type = "sh";
+    form.env_version = "";
+  }
+});
+watch(
+  () => [form.command, form.path, uploadedFile.value, scriptUrl.value],
+  () => {
+    sourceError.value = "";
+  },
+);
 
 const validateScript = () => {
-  if (scriptSourceMode.value === "command" && !form.command.trim()) {
-    ElMessage.error("请输入执行命令");
-    return false;
-  }
-  if (scriptSourceMode.value === "file" && !form.path) {
-    ElMessage.error("请选择脚本文件");
-    return false;
-  }
-  if (scriptSourceMode.value === "upload" && !uploadedFile.value) {
-    ElMessage.error("请上传脚本文件");
-    return false;
-  }
-  return true;
+  sourceError.value =
+    scriptSourceMode.value === "url"
+      ? validateTaskScriptUrl(scriptUrl.value)
+      : scriptSourceMode.value === "command" && !form.command.trim()
+        ? "请输入要执行的命令。"
+        : scriptSourceMode.value === "file" && !form.path
+          ? "请选择一个脚本文件。"
+          : scriptSourceMode.value === "upload" && !uploadedFile.value
+            ? "请先上传一个脚本文件。"
+            : "";
+  return !sourceError.value;
 };
 
 const validateDetails = async () => {
-  if (!await detailsStepRef.value?.validate()) return false;
+  if (!(await detailsStepRef.value?.validate())) return false;
   if (!form.enableRandom && form.cron_schedule && !cronValid.value) {
     ElMessage.error("请修正定时表达式");
     return false;
   }
-  if (form.enableRandom && (!form.random_config.start || !form.random_config.end || form.random_config.start >= form.random_config.end)) {
+  if (
+    form.enableRandom &&
+    (!form.random_config.start ||
+      !form.random_config.end ||
+      form.random_config.start >= form.random_config.end)
+  ) {
     ElMessage.error("随机执行的截止时间必须晚于起始时间");
     return false;
   }
   return true;
 };
 
-const handleNext = async () => {
-  if (initializing.value || submitting.value) return;
-  if (activeStep.value === 0 && validateScript()) activeStep.value = 1;
-  else if (activeStep.value === 1 && await validateDetails()) activeStep.value = 2;
-};
-
 const handleSubmit = async () => {
-  if (initializing.value || submitting.value) return;
-  if (!validateScript()) { activeStep.value = 0; return; }
-  if (!await validateDetails()) { activeStep.value = 1; return; }
-  await submit();
+  if (
+    initializing.value ||
+    submitting.value ||
+    runtimeInstalling.value ||
+    validating.value
+  )
+    return;
+  validating.value = true;
+  try {
+    if (!validateScript()) {
+      sourcePane.value?.scrollIntoView({ block: "start", behavior: "smooth" });
+      return;
+    }
+    if (!(await validateDetails())) {
+      configPane.value?.scrollIntoView({ block: "start", behavior: "smooth" });
+      return;
+    }
+    await submit();
+  } finally {
+    validating.value = false;
+  }
 };
 
 onMounted(init);
 </script>
 
 <style scoped>
-.task-wizard {
-  height: min(700px, calc(var(--app-viewport-height) - 120px));
+.task-composer {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  container-type: inline-size;
 }
-.task-wizard :deep(.toolbar-button) { min-height: 44px; }
-.task-wizard-content :deep(.el-input__wrapper),
-.task-wizard-content :deep(.el-select__wrapper) { min-height: 40px; }
-.task-wizard-content :deep(.el-form-item__label) { font-weight: 600; }
-@media (max-width: 768px) {
-  .task-wizard { height: 100%; }
-  .task-wizard-content :deep(.el-input__wrapper),
-  .task-wizard-content :deep(.el-select__wrapper) { min-height: 44px; }
+.task-composer-content {
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
+}
+.task-composer-source,
+.task-composer-config {
+  min-height: 0;
+  min-width: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  padding: 24px;
+}
+.task-composer-source {
+  background: var(--bg-subtle);
+  border-right: 1px solid var(--border-light);
+}
+.task-composer-config {
+  background: var(--bg-card);
+}
+.composer-section-heading {
+  margin: 0 0 22px;
+}
+.composer-section-heading h2 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 650;
+  color: var(--text-default);
+}
+.composer-section-heading p {
+  margin: 8px 0 0;
+  font-size: 12px;
+  line-height: 1.7;
+  color: var(--text-secondary);
+}
+.composer-source-error {
+  margin: 16px 0 0;
+  padding: 10px 12px;
+  border-radius: 7px;
+  background: var(--danger-subtle-bg);
+  color: var(--danger-subtle-text);
+  font-size: 13px;
+}
+.task-composer-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-shrink: 0;
+  gap: 16px;
+  min-height: 72px;
+  padding: 14px 20px;
+  border-top: 1px solid var(--border-light);
+  background: var(--bg-card);
+}
+.task-composer-hint {
+  margin: 0;
+  min-width: 0;
+  color: var(--text-secondary);
+  font-size: 12px;
+  line-height: 1.6;
+}
+.task-composer-buttons {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 10px;
+}
+.task-composer :deep(.toolbar-button) {
+  min-height: 44px;
+}
+.task-composer-content :deep(.el-input__wrapper),
+.task-composer-content :deep(.el-select__wrapper) {
+  min-height: 40px;
+}
+.task-composer-content :deep(.el-form-item__label) {
+  font-weight: 600;
+  font-size: 13px;
+}
+@container (max-width:860px) {
+  .task-composer-content {
+    display: block;
+    overflow-x: hidden;
+    overflow-y: auto;
+  }
+  .task-composer-source,
+  .task-composer-config {
+    overflow: visible;
+    padding: 20px;
+  }
+  .task-composer-source {
+    border-right: 0;
+    border-bottom: 1px solid var(--border-light);
+  }
+  .task-composer-footer {
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 12px 16px;
+  }
+  .task-composer-hint {
+    flex: 1 1 100%;
+    font-size: 11px;
+  }
+  .task-composer-buttons {
+    justify-content: flex-end;
+    width: 100%;
+  }
+  .task-composer-content :deep(.el-input__wrapper),
+  .task-composer-content :deep(.el-select__wrapper) {
+    min-height: 44px;
+  }
 }
 </style>

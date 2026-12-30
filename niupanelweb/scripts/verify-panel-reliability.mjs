@@ -42,7 +42,7 @@ createApp({setup(){
  return ()=>h('main',{style:'height:100%;display:flex;flex-direction:column'},[
   h(FileTransferPanel),
   mode.value==='file'?h(FileBulkActions,{count:selected.value?2:0,isAllSelected:false,onCancel:()=>selected.value=false}):null,
-  mode.value==='task'?h(TaskMobileListPane,{allTasks:[],tasks:[],selectedIds:selected.value?[1,2]:[],selectedTasks:[],selectionMode:selected.value,searchQuery:'',statusFilter:'all',loading:false,totalTasks:0,noMore:true,isAllSelected:false,refreshTasks:()=>{},onCancelSelection:()=>selected.value=false}):null,
+  mode.value==='task'?h(TaskMobileListPane,{tasks:[],selectedIds:selected.value?[1,2]:[],selectedTasks:[],selectionMode:selected.value,searchQuery:'',statusFilter:'all',loading:false,totalTasks:0,noMore:true,isAllSelected:false,refreshTasks:()=>{},onCancelSelection:()=>selected.value=false}):null,
   mode.value==='variable'?h(MobileSelectionBar,{count:selected.value?2:0,isAllSelected:false,actions:[{command:'enable',label:'启用',icon:'i-ep-check'},{command:'disable',label:'禁用',icon:'i-ep-close'},{command:'delete',label:'删除',icon:'i-ep-delete',danger:true}],onCancel:()=>selected.value=false}):null
  ]);
 }}).use(pinia).use(ElementPlus).mount('#app');

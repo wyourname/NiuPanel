@@ -55,8 +55,7 @@ const sortPluginApps = (apps: PluginAppRecord[]) =>
     const displayOrder = a.ui.display.order - b.ui.display.order;
     if (displayOrder !== 0) return displayOrder;
     const routeOrder =
-      (primaryPluginRoute(a)?.order ?? 0) -
-      (primaryPluginRoute(b)?.order ?? 0);
+      (primaryPluginRoute(a)?.order ?? 0) - (primaryPluginRoute(b)?.order ?? 0);
     if (routeOrder !== 0) return routeOrder;
     return a.name.localeCompare(b.name);
   });
@@ -89,12 +88,12 @@ export const usePluginAppsStore = defineStore("pluginApps", () => {
   const getApp = (pluginId: string) =>
     apps.value.find((item) => item.plugin_id === pluginId) ?? null;
 
-  const menuApps = computed(() =>
+  const desktopApps = computed(() =>
     sortPluginApps(
       apps.value.filter(
         (item) =>
           item.ui.mode === "vue_app" &&
-          item.ui.display.sidebar &&
+          (item.ui.display.sidebar || item.ui.display.workspace) &&
           visiblePluginRoutes(item).length > 0 &&
           hasPluginAppPermissions(item),
       ),
@@ -113,18 +112,6 @@ export const usePluginAppsStore = defineStore("pluginApps", () => {
     ),
   );
 
-  const workspaceApps = computed(() =>
-    sortPluginApps(
-      apps.value.filter(
-        (item) =>
-          item.ui.mode === "vue_app" &&
-          item.ui.display.workspace &&
-          visiblePluginRoutes(item).length > 0 &&
-          hasPluginAppPermissions(item),
-      ),
-    ),
-  );
-
   return {
     apps,
     error,
@@ -132,8 +119,7 @@ export const usePluginAppsStore = defineStore("pluginApps", () => {
     loadApps,
     loaded,
     loading,
-    menuApps,
+    desktopApps,
     mobileApps,
-    workspaceApps,
   };
 });

@@ -22,7 +22,6 @@ dashmap = { workspace = true }
 uuid = { workspace = true }
 reqwest = { workspace = true }
 nanoid = { workspace = true }
-rmp-serde = { workspace = true }
 flate2 = { workspace = true }
 walkdir = { workspace = true }
 tar = { workspace = true }
@@ -38,10 +37,10 @@ rand = { workspace = true }
 chrono-tz = { workspace = true }
 shell-words = { workspace = true }
 lettre = { workspace = true }
-ractor = "0.16.2"
+ractor = "0.16.7"
 
 niupanel-common = { path = "../niupanel-common" }
 niupanel-entity = { path = "../niupanel-entity" }
 home = "0.5.12"
-sha2 = "0.11.0"
+sha2 = "0.11.3"
 hex = "0.4.3"

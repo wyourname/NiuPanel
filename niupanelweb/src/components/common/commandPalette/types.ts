@@ -3,7 +3,11 @@ import type { LocationQueryRaw } from "vue-router";
 
 export type PaletteItemType = "nav" | "task" | "command" | "variable" | "env";
 
-export type PaletteCommandAction = "refresh" | "toggle_theme" | "logout";
+export type PaletteCommandAction =
+  | "refresh"
+  | "toggle_theme"
+  | "logout"
+  | "import_task_url";
 
 export type PaletteItem = {
   title: string;

@@ -1,124 +1,87 @@
 <template>
-  <div class="app-viewport flex flex-col overflow-x-hidden overflow-y-auto bg-base">
-    <header class="safe-top-header flex shrink-0 items-center border-b border-light bg-card px-4 pt-safe sm:px-6">
-      <div class="flex items-center gap-2.5">
-        <img src="/favicon.png" alt="NiuPanel" class="h-8 w-8 rounded-md" />
-        <div>
-          <div class="text-sm font-semibold text-default">NiuPanel</div>
-          <div class="text-[11px] text-muted">首次配置</div>
-        </div>
-      </div>
-    </header>
-
-    <main class="flex flex-1 items-start justify-center px-3 py-4 sm:items-center sm:px-4 sm:py-8">
-      <div class="w-full max-w-[640px]">
-
-        <OnboardingStepProgress :step="step" :steps="steps" />
-
-        <div
-            class="rounded-lg border border-light bg-card p-4 shadow-sm sm:p-8"
+  <main
+    class="app-viewport flex items-center justify-center overflow-y-auto bg-base p-5"
+  >
+    <div class="w-full max-w-[440px]">
+      <div class="navigation-mark mb-6">N</div>
+      <h1 class="mb-2 text-2xl font-semibold text-default">从第一个任务开始</h1>
+      <p class="mb-8 text-sm leading-6 text-secondary">
+        导入脚本，按需设置定时和变量。
+      </p>
+      <div class="onboarding-actions">
+        <button
+          v-for="item in actions"
+          :key="item.action"
+          type="button"
+          :disabled="loading"
+          @click="start(item.action)"
         >
-          <transition name="fade-slide" mode="out-in">
-            <OnboardingWelcomeStep
-              v-if="step === 0"
-              key="step0"
-              :checking-env="checkingEnv"
-              :features="features"
-              @start="startInitialization"
-            />
-            <OnboardingPythonStep
-              v-else-if="step === 1"
-              key="step1"
-              v-model:version="pythonVersion"
-              :done="pythonDone"
-              :job-id="pythonJobId"
-              :loading="pythonLoading"
-              :status="pythonStatus"
-              @back="step = 0"
-              @create="createPythonEnv"
-              @next="goNextFromPython"
-            />
-            <OnboardingNodeStep
-              v-else-if="step === 2"
-              key="step2"
-              v-model:version="nodeVersion"
-              :done="nodeDone"
-              :job-id="nodeJobId"
-              :loading="nodeLoading"
-              :recommended-version="recommendedNodeVersion"
-              :status="nodeStatus"
-              @back="goBackFromNode"
-              @create="createNodeEnv"
-              @finish="handleFinish"
-            />
-            <OnboardingDoneStep
-              v-else
-              key="step3"
-              :has-node="hasNode"
-              :has-python="hasPython"
-              :node-version="nodeVersion"
-              :python-version="pythonVersion"
-              @enter="goToDashboard"
-            />
-          </transition>
-        </div>
-
-        <div v-if="step < 3" class="mt-4 text-center">
-          <button type="button" class="mobile-touch-target cursor-pointer px-3 text-xs text-muted transition-colors hover:text-default" @click="skipOnboarding">
-            跳过初始化，直接进入面板
-          </button>
-        </div>
+          <span :class="item.icon" class="text-xl text-primary"></span
+          ><span class="flex-1">{{ item.label }}</span
+          ><span class="i-ep-arrow-right text-muted"></span>
+        </button>
       </div>
-    </main>
-  </div>
+      <button
+        type="button"
+        class="mt-5 min-h-11 px-1 text-sm text-secondary hover:text-primary"
+        :disabled="loading"
+        @click="start('tasks')"
+      >
+        进入任务列表
+      </button>
+    </div>
+  </main>
 </template>
-
 <script setup lang="ts">
-import OnboardingDoneStep from "./onboarding/components/OnboardingDoneStep.vue";
-import OnboardingNodeStep from "./onboarding/components/OnboardingNodeStep.vue";
-import OnboardingPythonStep from "./onboarding/components/OnboardingPythonStep.vue";
-import OnboardingStepProgress from "./onboarding/components/OnboardingStepProgress.vue";
-import OnboardingWelcomeStep from "./onboarding/components/OnboardingWelcomeStep.vue";
-import { useOnboardingFlow } from "./onboarding/composables/useOnboardingFlow";
-
-const {
-  checkingEnv,
-  createNodeEnv,
-  createPythonEnv,
-  features,
-  goBackFromNode,
-  goNextFromPython,
-  goToDashboard,
-  handleFinish,
-  hasNode,
-  hasPython,
-  nodeDone,
-  nodeJobId,
-  nodeLoading,
-  nodeStatus,
-  nodeVersion,
-  recommendedNodeVersion,
-  pythonDone,
-  pythonJobId,
-  pythonLoading,
-  pythonStatus,
-  pythonVersion,
-  skipOnboarding,
-  startInitialization,
-  step,
-  steps,
-} = useOnboardingFlow();
+import { nextTick, ref } from "vue";
+import { useRouter } from "vue-router";
+import request from "@/utils/request";
+import { useWorkspaceStore } from "@/stores/workspace";
+const router = useRouter();
+const workspace = useWorkspaceStore();
+const loading = ref(false);
+const actions = [
+  { action: "create", label: "上传或选择脚本", icon: "i-ep-upload" },
+  { action: "import", label: "从 URL 导入", icon: "i-ep-link" },
+  { action: "git", label: "连接 Git 仓库", icon: "i-ep-refresh" },
+];
+const start = async (action: string) => {
+  loading.value = true;
+  try {
+    await request.post("/settings/onboarding/done");
+    await router.push({
+      name: action === "git" ? "git" : "tasks",
+      query: action === "import" ? { action: "import" } : {},
+    });
+    await nextTick();
+    if (action === "create") workspace.openTaskCreateWindow();
+  } finally {
+    loading.value = false;
+  }
+};
 </script>
-
 <style scoped>
-.fade-slide-enter-active,
-.fade-slide-leave-active {
-  transition: opacity 0.3s ease, transform 0.3s ease;
+.onboarding-actions {
+  border-block: 1px solid var(--border-light);
 }
-.fade-slide-enter-from {
-  opacity: 0;
+.onboarding-actions button {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+  min-height: 64px;
+  text-align: left;
+  color: var(--text-default);
+  font-size: 15px;
+  border-radius: 6px;
 }
-.fade-slide-leave-to {
-  opacity: 0;
+.onboarding-actions button + button {
+  border-top: 1px solid var(--border-light);
+}
+.onboarding-actions button:hover {
+  background: var(--bg-soft);
+}
+.onboarding-actions button:focus-visible {
+  outline: 2px solid var(--brand-primary);
 }
 </style>

@@ -153,6 +153,9 @@ export const savePaginationSetting = (pageSize: number): Promise<ApiResponse<voi
   return request.post('/tasks/settings/pagination', { page_size: pageSize })
 }
 
-export const quickCreateFromUrl = (url: string): Promise<ApiResponse<Task>> => {
-  return request.post('/tasks/quick_create', { url })
+export const quickCreateFromUrl = (
+  url: string,
+  task?: CreateTaskRequest,
+): Promise<ApiResponse<Task>> => {
+  return request.post('/tasks/quick_create', { url, task })
 }

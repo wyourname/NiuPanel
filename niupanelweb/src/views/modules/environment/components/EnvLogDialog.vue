@@ -12,7 +12,7 @@
     <template #header-actions>
       <button
         type="button"
-        class="mobile-touch-target cursor-pointer rounded-md px-2 text-[10px] font-semibold text-secondary flex-center gap-1.5 transition-colors hover:bg-soft hover:text-default"
+        class="mobile-touch-target h-8 cursor-pointer rounded-md px-2.5 text-xs font-medium text-secondary flex-center gap-1.5 transition-colors hover:bg-soft hover:text-default"
         title="清空当前日志视图"
         aria-label="清空当前日志视图"
         @click="clear"

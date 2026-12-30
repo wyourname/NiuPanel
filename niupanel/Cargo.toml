@@ -1,6 +1,6 @@
 [package]
 name = "niupanel"
-version = "0.8.6"
+version = "0.8.7"
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
@@ -48,7 +48,7 @@ tower-cookies = { workspace = true }
 time = { workspace = true }
 tokio-util = { workspace = true, features = ["io"] }
 openssl = { workspace = true }
-rustls = { version = "0.23", features = ["ring"] }
+rustls = { version = "0.23", features = ["aws_lc_rs"] }
 
 migration = { path = "../migration" }
 niupanel-common = { path = "../niupanel-common", features = ["axum"] }
@@ -56,12 +56,11 @@ niupanel-plugin = { path = "../niupanel-plugin" }
 niupanel-entity = { path = "../niupanel-entity" }
 niupanel_core = { path = "../niupanel-core", package = "niupanel-core" }
 niupanel-sdk = { path = "../niupanel-sdk" }
-niupanel-proxy = { path = "../niupanel-proxy" }
-sha2 = "0.11.0"
+sha2 = "0.11.3"
 hex = "0.4.3"
-portable-pty = "0.9.0"
-regex = "1.13.1"
+portable-pty = { workspace = true }
+regex = "1.13.2"
 utoipa = { workspace = true }
-rmcp = { version = "3.0.1", default-features = false, features = ["macros", "server", "transport-async-rw", "transport-streamable-http-server"] }
+rmcp = { version = "3.17.1", default-features = false, features = ["macros", "server", "transport-async-rw", "transport-streamable-http-server"] }
 # utoipa-swagger-ui removed
-async-compression = { version = "0.4.43", features = ["tokio", "gzip"] }
+async-compression = { version = "0.4.56", features = ["tokio", "gzip"] }

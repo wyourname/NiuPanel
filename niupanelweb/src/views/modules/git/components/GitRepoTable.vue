@@ -1,173 +1,103 @@
 <template>
-  <div class="relative flex min-h-0 flex-1 flex-col overflow-hidden bg-card">
-    <div v-if="isMobile" v-loading="loading" class="min-h-0 flex-1 overflow-y-auto">
-      <div
-        v-if="repos.length === 0 && !loading"
-        class="h-full flex-center flex-col px-6 text-center text-muted"
-      >
-        <div class="i-ep-share mb-2 text-3xl opacity-30"></div>
-        <div class="text-sm font-semibold text-default">暂无 Git 仓库</div>
-        <div class="mt-1 text-xs">添加仓库后可同步脚本并导入任务</div>
-      </div>
-
-      <article
-        v-for="row in repos"
-        :key="row.id"
-        class="border-b border-light px-3 py-3 last:border-b-0"
-      >
-        <div class="flex min-w-0 items-start gap-3">
-          <div class="h-9 w-9 shrink-0 rounded-md bg-subtle text-secondary flex-center">
-            <div class="i-ep-share text-[16px]"></div>
-          </div>
-          <div class="min-w-0 flex-1">
-            <div class="flex min-w-0 items-center gap-2">
-              <span class="truncate text-sm font-semibold text-default">{{ row.name }}</span>
-              <span class="shrink-0 rounded bg-subtle px-1.5 py-0.5 font-mono text-[11px] text-secondary">
-                {{ row.branch }}
-              </span>
-            </div>
-            <div class="mt-1 truncate font-mono text-[11px] text-muted">
-              {{ row.repo_url }}
-            </div>
-            <div class="mt-2 flex flex-wrap items-center gap-2 text-[11px] text-secondary">
-              <span class="flex items-center gap-1.5">
-                <span class="h-2 w-2 rounded-full" :class="getStatusColor(row.last_sync_status)"></span>
-                {{ statusLabel(row.last_sync_status) }}
-              </span>
-              <span v-if="row.last_sync_at" class="text-muted">{{ formatDate(row.last_sync_at) }}</span>
-              <span v-if="row.auto_sync" class="rounded bg-emerald-500/10 px-1.5 py-0.5 text-emerald-700 dark:text-emerald-300">
-                自动同步
-              </span>
-            </div>
-          </div>
-        </div>
-
-        <div class="mt-3 flex items-center justify-end gap-1 border-t border-light pt-2">
-          <button type="button" class="repo-action" title="扫描并导入任务" aria-label="扫描并导入任务" @click="$emit('scan', row)">
-            <div class="i-ep-magic-stick"></div>
-          </button>
-          <button type="button" class="repo-action" title="浏览文件" aria-label="浏览仓库文件" @click="$emit('browse', row)">
-            <div class="i-ep-folder"></div>
-          </button>
-          <button type="button" class="repo-action text-primary" title="立即同步" aria-label="立即同步仓库" @click="$emit('sync', row)">
-            <div class="i-ep-refresh" :class="{ 'animate-spin': syncingId === row.id }"></div>
-          </button>
-          <button type="button" class="repo-action" title="编辑" aria-label="编辑仓库" @click="$emit('edit', row)">
-            <div class="i-ep-edit"></div>
-          </button>
-          <button type="button" class="repo-action text-rose-600 dark:text-rose-300" title="删除" aria-label="删除仓库" @click="$emit('delete', row)">
-            <div class="i-ep-delete"></div>
-          </button>
-        </div>
-      </article>
+  <div
+    class="repo-list min-h-0 flex-1 overflow-y-auto custom-scrollbar"
+    aria-label="仓库列表"
+    v-loading="loading"
+  >
+    <div v-if="!repos.length && !loading" class="collection-empty">
+      <span class="i-ep-share text-3xl text-muted" />
+      <h2>{{ searchQuery ? "没有匹配的仓库" : "还没有 Git 仓库" }}</h2>
+      <p>
+        {{
+          searchQuery
+            ? "换个关键词，或清空搜索。"
+            : "添加一个仓库，同步脚本后再选择要导入的任务。"
+        }}
+      </p>
     </div>
-
-    <el-table
-      v-else
-      v-loading="loading"
-      :data="repos"
-      height="100%"
-      stripe
-      class="settings-table"
+    <article
+      v-for="row in repos"
+      :key="row.id"
+      class="repo-row"
+      :data-repo-id="row.id"
     >
-      <el-table-column label="仓库信息" min-width="250">
-        <template #default="{ row }">
-          <div class="flex flex-col gap-1 py-1">
-            <span class="text-sm font-semibold text-default">{{ row.name }}</span>
-            <div class="flex items-center gap-2 overflow-hidden">
-              <div class="i-ep-link shrink-0 text-[11px] text-muted"></div>
-              <span class="truncate select-all font-mono text-[11px] text-muted">{{ row.repo_url }}</span>
-            </div>
-            <div class="flex items-center gap-2">
-              <el-tag size="small" effect="plain" class="h-5 px-1.5 !text-[10px]">
-                <div class="i-ep-share mr-1"></div>
-                {{ row.branch }}
-              </el-tag>
-              <el-tag v-if="row.auto_sync" type="success" size="small" effect="plain" class="h-5 px-1.5 !text-[10px]">
-                自动同步
-              </el-tag>
-            </div>
-          </div>
-        </template>
-      </el-table-column>
-
-      <el-table-column label="同步状态" width="200">
-        <template #default="{ row }">
-          <div class="flex flex-col gap-1.5 py-1">
-            <div class="flex items-center gap-2">
-              <div class="h-2 w-2 rounded-full" :class="getStatusColor(row.last_sync_status)"></div>
-              <span class="text-xs font-semibold">{{ statusLabel(row.last_sync_status) }}</span>
-            </div>
-            <div v-if="row.last_sync_at" class="font-mono text-[11px] text-muted">
-              {{ formatDate(row.last_sync_at) }}
-            </div>
-          </div>
-        </template>
-      </el-table-column>
-
-      <el-table-column label="当前 Commit" width="130">
-        <template #default="{ row }">
-          <span v-if="row.current_commit" class="rounded border border-light bg-subtle px-1.5 py-0.5 font-mono text-[11px]">
-            {{ row.current_commit }}
-          </span>
-          <span v-else class="text-muted opacity-30">-</span>
-        </template>
-      </el-table-column>
-
-      <el-table-column label="操作" width="220" align="right" fixed="right">
-        <template #default="{ row }">
-          <div class="flex justify-end gap-1">
-            <el-tooltip content="扫描并导入任务" placement="top">
-              <el-button size="small" type="success" link aria-label="扫描并导入任务" @click="$emit('scan', row)">
-                <div class="i-ep-magic-stick text-lg"></div>
-              </el-button>
-            </el-tooltip>
-            <el-tooltip content="浏览文件" placement="top">
-              <el-button size="small" type="info" link aria-label="浏览仓库文件" @click="$emit('browse', row)">
-                <div class="i-ep-folder text-lg"></div>
-              </el-button>
-            </el-tooltip>
-            <el-tooltip content="立即同步" placement="top">
-              <el-button size="small" type="primary" link :loading="syncingId === row.id" aria-label="立即同步仓库" @click="$emit('sync', row)">
-                <div class="i-ep-refresh text-lg"></div>
-              </el-button>
-            </el-tooltip>
-            <el-button size="small" link aria-label="编辑仓库" @click="$emit('edit', row)">
-              <div class="i-ep-edit text-lg"></div>
-            </el-button>
-            <el-button size="small" type="danger" link aria-label="删除仓库" @click="$emit('delete', row)">
-              <div class="i-ep-delete text-lg"></div>
-            </el-button>
-          </div>
-        </template>
-      </el-table-column>
-
-      <template #empty>
-        <div class="flex min-h-[360px] flex-col items-center justify-center px-6 text-center">
-          <div class="h-11 w-11 rounded-md bg-subtle text-muted flex-center">
-            <div class="i-ep-share text-xl opacity-50"></div>
-          </div>
-          <div class="mt-3 text-sm font-semibold text-default">暂无 Git 仓库</div>
-          <div class="mt-1 text-xs text-muted">添加仓库后可同步脚本并导入任务</div>
+      <div class="repo-icon"><span class="i-ep-share" /></div>
+      <div class="repo-identity">
+        <h2>
+          {{ row.name }}<span class="repo-branch">{{ row.branch }}</span>
+        </h2>
+        <p class="repo-url" :title="row.repo_url">{{ row.repo_url }}</p>
+        <div class="repo-meta">
+          <span class="inline-flex items-center gap-1.5"
+            ><span
+              class="h-1.5 w-1.5 rounded-full"
+              :class="getStatusColor(row.last_sync_status)"
+            />{{ statusLabel(row.last_sync_status) }}</span
+          ><span>{{
+            row.last_sync_at ? formatDate(row.last_sync_at) : "还未同步"
+          }}</span
+          ><span v-if="row.auto_sync">自动同步</span>
         </div>
-      </template>
-    </el-table>
+        <p v-if="row.last_sync_message" class="repo-message">
+          {{ row.last_sync_message }}
+        </p>
+      </div>
+      <div class="repo-actions">
+        <button
+          type="button"
+          class="collection-button"
+          :disabled="syncingId === row.id"
+          :aria-label="`同步仓库 ${row.name}`"
+          @click="emit('sync', row)"
+        >
+          <span
+            class="i-ep-refresh"
+            :class="{ 'animate-spin': syncingId === row.id }"
+          />{{ syncingId === row.id ? "同步中…" : "同步" }}</button
+        ><el-dropdown trigger="click" @command="handleCommand($event, row)"
+          ><button
+            type="button"
+            class="collection-icon-button"
+            :aria-label="`更多仓库操作 ${row.name}`"
+          >
+            <span class="i-ep-more-filled" /></button
+          ><template #dropdown
+            ><el-dropdown-menu class="modern-dropdown"
+              ><el-dropdown-item command="browse"
+                ><span class="i-ep-folder mr-2" />浏览文件</el-dropdown-item
+              ><el-dropdown-item command="scan"
+                ><span
+                  class="i-ep-magic-stick mr-2"
+                />扫描并导入任务</el-dropdown-item
+              ><el-dropdown-item command="edit"
+                ><span class="i-ep-edit mr-2" />编辑仓库</el-dropdown-item
+              ><el-dropdown-item command="delete" divided
+                ><span class="i-ep-delete mr-2" />删除仓库</el-dropdown-item
+              ></el-dropdown-menu
+            ></template
+          ></el-dropdown
+        >
+      </div>
+    </article>
   </div>
 </template>
-
 <script setup lang="ts">
 import type { GitRepo } from "@/api/git";
 import { formatDate } from "@/utils/format";
 
-defineProps<{
-  getStatusColor: (status: string | null) => string;
-  isMobile: boolean;
-  loading: boolean;
-  repos: GitRepo[];
-  syncingId: number | null;
-}>();
+withDefaults(
+  defineProps<{
+    getStatusColor: (status: string | null) => string;
+    isMobile: boolean;
+    loading: boolean;
+    repos: GitRepo[];
+    syncingId: number | null;
+    searchQuery?: string;
+  }>(),
+  { searchQuery: "" },
+);
 
-defineEmits<{
+const emit = defineEmits<{
   (e: "browse", row: GitRepo): void;
   (e: "delete", row: GitRepo): void;
   (e: "edit", row: GitRepo): void;
@@ -183,23 +113,98 @@ const statusLabel = (status: string | null) => {
   if (normalized === "syncing" || normalized === "running") return "同步中";
   return status;
 };
+const handleCommand = (command: unknown, row: GitRepo) => {
+  if (command === "browse") emit("browse", row);
+  else if (command === "scan") emit("scan", row);
+  else if (command === "edit") emit("edit", row);
+  else if (command === "delete") emit("delete", row);
+};
 </script>
-
 <style scoped>
-.repo-action {
-  display: inline-flex;
-  width: 44px;
-  height: 44px;
-  cursor: pointer;
+.repo-row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-width: 0;
+  padding: 16px;
+  border-bottom: 1px solid var(--border-light);
+}
+.repo-row:hover {
+  background: var(--bg-subtle);
+}
+.repo-icon {
+  display: flex;
   align-items: center;
   justify-content: center;
-  border-radius: var(--radius-sm);
-  color: var(--text-secondary);
-  transition: color 0.16s ease, background-color 0.16s ease;
-}
-
-.repo-action:hover {
-  color: var(--text-default);
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
   background: var(--bg-soft);
+  border-radius: 6px;
+  color: var(--text-secondary);
+  font-size: 20px;
+}
+.repo-identity {
+  flex: 1;
+  min-width: 0;
+}
+.repo-identity h2 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: var(--text-default);
+  font-size: 14px;
+  font-weight: 600;
+}
+.repo-branch {
+  color: var(--text-secondary);
+  font: 12px var(--font-mono);
+  padding: 3px 6px;
+  border-radius: 4px;
+  background: var(--bg-subtle);
+}
+.repo-url {
+  margin: 6px 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+.repo-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+.repo-message {
+  margin: 6px 0 0;
+  font-size: 12px;
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
+}
+.repo-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+@media (max-width: 768px) {
+  .repo-row {
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+  .repo-icon {
+    align-self: flex-start;
+  }
+  .repo-identity {
+    flex-basis: calc(100% - 56px);
+  }
+  .repo-actions {
+    margin-left: 52px;
+  }
 }
 </style>

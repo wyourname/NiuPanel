@@ -1,72 +1,105 @@
 <template>
-  <WorkspaceAppFrame content-class="overflow-hidden">
-    <template #toolbar>
-      <div class="flex min-h-8 items-center justify-between gap-3">
-        <div class="flex min-w-0 items-center gap-2 text-xs font-semibold text-secondary">
-          <span class="h-2 w-2 rounded-full bg-emerald-500"></span>
-          <span class="truncate">{{ repos.length }} 个仓库</span>
-          <span v-if="syncingId" class="text-primary">同步中</span>
-        </div>
+  <div class="collection-workspace git-workspace">
+    <h1 class="sr-only">Git 仓库</h1>
+    <header class="collection-toolbar" aria-label="仓库工具栏">
+      <label class="collection-search"
+        ><span class="i-ep-search" aria-hidden="true" /><input
+          v-model="searchQuery"
+          type="search"
+          aria-label="搜索仓库名称、地址或分支"
+          placeholder="搜索仓库、地址或分支"
+      /></label>
+      <div class="collection-actions">
         <button
           type="button"
-          class="h-8 cursor-pointer rounded-md bg-primary px-2.5 text-xs font-semibold text-white flex-center gap-1.5 transition-colors hover:bg-primary/90 sm:px-3"
+          class="collection-icon-button"
+          aria-label="刷新仓库"
+          :disabled="loading"
+          @click="loadData"
+        >
+          <span
+            class="i-ep-refresh"
+            :class="{ 'animate-spin': loading }"
+          /></button
+        ><button
+          type="button"
+          class="collection-button is-primary"
           @click="openCreate"
         >
-          <div class="i-ep-plus text-sm"></div>
-          <span class="hidden sm:inline">添加仓库</span>
-          <span class="sm:hidden">新增</span>
+          <span class="i-ep-plus" />添加仓库
         </button>
       </div>
-    </template>
-
-    <GitRepoTable
-      :get-status-color="getStatusColor"
-      :is-mobile="appStore.isMobile"
-      :loading="loading"
-      :repos="repos"
-      :syncing-id="syncingId"
-      @browse="openFileBrowser"
-      @delete="handleDelete"
-      @edit="handleEdit"
-      @scan="openScan"
-      @sync="handleSync"
+    </header>
+    <section class="collection-panel" aria-label="Git 仓库列表">
+      <div
+        v-if="loadError && !repos.length"
+        class="collection-empty"
+        role="alert"
+      >
+        <h2>仓库列表未能加载</h2>
+        <p>{{ loadError }}</p>
+        <button type="button" class="collection-button" @click="loadData">
+          重新加载
+        </button>
+      </div>
+      <div v-else-if="loadError" class="collection-load-error" role="alert">
+        <span>{{ loadError }}</span
+        ><button type="button" class="collection-button" @click="loadData">
+          重试
+        </button>
+      </div>
+      <GitRepoTable
+        v-if="!loadError || repos.length"
+        :get-status-color="getStatusColor"
+        :is-mobile="appStore.isMobile"
+        :loading="loading"
+        :repos="filteredRepos"
+        :search-query="searchQuery"
+        :syncing-id="syncingId"
+        @browse="openFileBrowser"
+        @delete="handleDelete"
+        @edit="handleEdit"
+        @scan="openScan"
+        @sync="handleSync"
+      />
+      <footer class="collection-status">
+        <span>{{ filteredRepos.length }} / {{ repos.length }} 个仓库</span>
+      </footer>
+    </section>
+    <GitRepoDialog
+      v-model:form="form"
+      v-model:visible="dialogVisible"
+      :is-edit="isEdit"
+      :rules="rules"
+      :submitting="submitting"
+      @submit="handleSubmit"
     />
-  </WorkspaceAppFrame>
 
-  <GitRepoDialog
-    v-model:form="form"
-    v-model:visible="dialogVisible"
-    :is-edit="isEdit"
-    :rules="rules"
-    :submitting="submitting"
-    @submit="handleSubmit"
-  />
+    <GitFileBrowserDialog
+      v-model:visible="fileDialogVisible"
+      :files="currentFiles"
+      :loading="filesLoading"
+      :path-parts="pathParts"
+      @file-click="handleFileClick"
+      @navigate="navigateFiles"
+    />
 
-  <GitFileBrowserDialog
-    v-model:visible="fileDialogVisible"
-    :files="currentFiles"
-    :loading="filesLoading"
-    :path-parts="pathParts"
-    @file-click="handleFileClick"
-    @navigate="navigateFiles"
-  />
-
-  <GitTaskImportDialog
-    v-model:select-all="selectAll"
-    v-model:visible="scanDialogVisible"
-    :importing="importing"
-    :scanning="scanning"
-    :selected-count="selectedDiscoveredTasks.length"
-    :tasks="discoveredTasks"
-    @import="handleImport"
-    @select-all-change="handleSelectAllChange"
-    @selection-change="handleTaskSelectionChange"
-  />
+    <GitTaskImportDialog
+      v-model:select-all="selectAll"
+      v-model:visible="scanDialogVisible"
+      :importing="importing"
+      :scanning="scanning"
+      :selected-count="selectedDiscoveredTasks.length"
+      :tasks="discoveredTasks"
+      @import="handleImport"
+      @select-all-change="handleSelectAllChange"
+      @selection-change="handleTaskSelectionChange"
+    />
+  </div>
 </template>
 
 <script setup lang="ts">
-import { onMounted } from "vue";
-import WorkspaceAppFrame from "../../../components/workspace/WorkspaceAppFrame.vue";
+import { computed, onMounted, ref } from "vue";
 import { useAppStore } from "../../../stores/app";
 import GitFileBrowserDialog from "./components/GitFileBrowserDialog.vue";
 import GitRepoDialog from "./components/GitRepoDialog.vue";
@@ -78,6 +111,15 @@ import { useGitRepos } from "./composables/useGitRepos";
 import { useGitTaskImport } from "./composables/useGitTaskImport";
 
 const appStore = useAppStore();
+const searchQuery = ref("");
+const filteredRepos = computed(() => {
+  const query = searchQuery.value.trim().toLowerCase();
+  return repos.value.filter((repo) =>
+    `${repo.name} ${repo.repo_url} ${repo.branch}`
+      .toLowerCase()
+      .includes(query),
+  );
+});
 
 const {
   getStatusColor,
@@ -85,6 +127,7 @@ const {
   handleSync,
   loadData,
   loading,
+  loadError,
   repos,
   syncingId,
 } = useGitRepos();

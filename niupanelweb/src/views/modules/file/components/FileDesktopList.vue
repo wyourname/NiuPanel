@@ -1,14 +1,13 @@
 <template>
-  <div
-    v-loading="loading"
-    class="h-full min-h-0 flex-1 overflow-hidden"
-  >
-    <div class="h-full min-h-0 overflow-auto p-2 custom-scrollbar">
+  <div v-loading="loading" class="h-full min-h-0 flex-1 overflow-hidden">
+    <div class="file-list-scroll h-full min-h-0 overflow-auto custom-scrollbar">
       <div
         v-if="items.length === 0 && !loading"
         class="h-full min-h-[280px] flex-col text-muted flex-center"
       >
-        <div class="mb-2 h-14 w-14 rounded-md border border-light bg-soft/50 text-muted/40 flex-center">
+        <div
+          class="mb-2 h-14 w-14 rounded-md border border-light bg-soft/50 text-muted/40 flex-center"
+        >
           <div :class="emptyStateIcon" class="text-[26px]"></div>
         </div>
         <div class="text-[13px] font-black">
@@ -16,31 +15,65 @@
         </div>
       </div>
 
-      <div v-else-if="viewMode === 'detail'" class="min-w-[720px]">
+      <div v-else-if="viewMode === 'detail'" class="file-detail-list">
         <div
-          class="sticky top-0 z-10 grid h-8 grid-cols-[minmax(260px,1fr)_104px_104px_144px_36px] items-center border-b border-light bg-card px-2.5 text-[10px] font-bold text-muted"
+          class="file-detail-header file-detail-grid sticky top-0 z-10 items-center border-b border-light bg-subtle"
         >
-          <div>名称</div>
-          <div>类型</div>
-          <div class="text-right">大小</div>
           <button
             type="button"
-            class="ml-auto cursor-pointer rounded px-1.5 py-1 text-right inline-flex items-center gap-1 transition-colors hover:bg-soft hover:text-default"
-            :class="sortMode.startsWith('mtime-') ? 'text-primary' : 'text-muted'"
+            class="file-sort-header"
+            :aria-pressed="sortMode === 'name'"
+            aria-label="按名称排序"
+            @click="sortValue = 'name'"
+          >
+            名称<span
+              :class="sortMode === 'name' ? 'i-ep-arrow-up' : 'i-ep-d-caret'"
+              aria-hidden="true"
+            />
+          </button>
+          <button
+            type="button"
+            class="file-sort-header file-type-column"
+            :aria-pressed="sortMode === 'type'"
+            aria-label="按类型排序"
+            @click="sortValue = 'type'"
+          >
+            类型<span
+              :class="sortMode === 'type' ? 'i-ep-arrow-up' : 'i-ep-d-caret'"
+              aria-hidden="true"
+            />
+          </button>
+          <button
+            type="button"
+            class="file-sort-header is-numeric"
+            :aria-pressed="sortMode === 'size'"
+            aria-label="按大小排序"
+            @click="sortValue = 'size'"
+          >
+            大小<span
+              :class="sortMode === 'size' ? 'i-ep-arrow-down' : 'i-ep-d-caret'"
+              aria-hidden="true"
+            />
+          </button>
+          <button
+            type="button"
+            class="file-sort-header is-numeric"
+            :aria-pressed="sortMode.startsWith('mtime-')"
+            aria-label="按修改时间排序"
             :title="timeSortTitle"
-            @click="emit('sort-time')"
+            @click="sortValue = toggleModifiedTimeSort(sortValue)"
           >
             修改时间
             <span :class="timeSortIcon" aria-hidden="true"></span>
           </button>
-          <div></div>
+          <FileSortMenu v-model:sort-mode="sortValue" />
         </div>
 
         <div>
           <div
             v-for="row in items"
             :key="row.path"
-            class="group relative grid min-h-10 cursor-pointer grid-cols-[minmax(260px,1fr)_104px_104px_144px_36px] items-center border-b border-light/70 px-2.5 transition-colors"
+            class="file-detail-row file-detail-grid group relative cursor-pointer items-center border-b border-light transition-colors"
             :class="rowClass(row)"
             draggable="true"
             @click="handleRowClick(row, $event)"
@@ -49,21 +82,21 @@
             @dragend="emit('item-drag-end')"
             @dragstart="emit('item-drag-start', row, $event)"
           >
-            <div
-              v-if="isSelected(row)"
-              class="absolute bottom-2 left-0 top-2 w-[3px] rounded-r-full bg-primary"
-            ></div>
-
             <div class="min-w-0 pr-4">
               <div class="flex min-w-0 items-center gap-2.5">
                 <button
                   type="button"
-                  class="h-[18px] w-[18px] shrink-0 cursor-pointer rounded border flex-center transition-colors"
-                  :class="isSelected(row) ? 'border-primary bg-primary text-white' : 'border-slate-900/12 bg-white/50 text-transparent group-hover:text-muted dark:border-white/12 dark:bg-white/6'"
+                  class="file-selection-button h-8 w-8 shrink-0 cursor-pointer rounded flex-center transition-colors"
                   title="选择"
+                  :aria-label="`${isSelected(row) ? '取消选择' : '选择'} ${row.name}`"
+                  :aria-pressed="isSelected(row)"
                   @click.stop="emit('toggle-selection', row)"
                 >
-                  <div class="i-ep-check text-[12px]"></div>
+                  <span
+                    class="file-checkbox"
+                    :class="{ 'is-checked': isSelected(row) }"
+                    ><span v-if="isSelected(row)" class="i-ep-check text-xs"
+                  /></span>
                 </button>
                 <div
                   class="h-8 w-8 shrink-0 rounded-md flex-center"
@@ -71,40 +104,55 @@
                 >
                   <div :class="getFileIconClass(row)" class="text-[16px]"></div>
                 </div>
-                <div class="min-w-0 truncate text-[13px] font-black leading-5 text-default">
+                <button
+                  type="button"
+                  class="file-name-button min-w-0 truncate text-sm font-medium leading-5 text-default"
+                  :aria-label="`${row.is_dir ? '打开目录' : '打开文件'} ${row.name}`"
+                  @click.stop="emit('item-click', row)"
+                >
                   {{ row.name }}
-                </div>
+                </button>
               </div>
             </div>
 
-            <div class="text-[11px] font-black text-secondary">
+            <div class="file-type-column text-xs text-secondary">
               {{ getFileTypeLabel(row) }}
             </div>
 
-            <div class="text-right text-[11px] font-bold tabular-nums text-muted">
+            <div class="text-right text-xs tabular-nums text-muted">
               {{ row.is_dir ? "-" : formatFileSize(row.size) }}
             </div>
 
-            <div class="text-right text-[11px] font-bold tabular-nums text-muted">
+            <div class="text-right text-xs tabular-nums text-muted">
               {{ row.mtime ? formatFullFileDate(row.mtime) : "-" }}
             </div>
 
             <div class="flex justify-end" @click.stop>
-              <el-dropdown trigger="click" @command="handleCommand($event, row)">
+              <el-dropdown
+                trigger="click"
+                @command="handleCommand($event, row)"
+              >
                 <button
                   type="button"
-                  class="h-7 w-7 cursor-pointer rounded-md text-muted/55 flex-center opacity-0 transition-colors hover:bg-soft hover:text-default group-hover:opacity-100"
+                  class="h-8 w-8 cursor-pointer rounded-md text-muted flex-center transition-colors hover:bg-soft hover:text-default"
                   title="更多"
+                  :aria-label="`文件操作：${row.name}`"
                 >
                   <div class="i-ep-more-filled text-[13px]"></div>
                 </button>
                 <template #dropdown>
                   <el-dropdown-menu class="modern-dropdown">
-                    <el-dropdown-item v-if="!row.is_dir && isEditableFile(row.name)" command="edit">
+                    <el-dropdown-item
+                      v-if="!row.is_dir && isEditableFile(row.name)"
+                      command="edit"
+                    >
                       <div class="i-ep-edit mr-2"></div>
                       编辑
                     </el-dropdown-item>
-                    <el-dropdown-item v-if="!row.is_dir && isImageFile(row.name)" command="preview">
+                    <el-dropdown-item
+                      v-if="!row.is_dir && isImageFile(row.name)"
+                      command="preview"
+                    >
                       <div class="i-ep-picture mr-2"></div>
                       预览
                     </el-dropdown-item>
@@ -112,7 +160,10 @@
                       <div class="i-ep-download mr-2"></div>
                       下载
                     </el-dropdown-item>
-                    <el-dropdown-item v-if="!row.is_dir && isArchiveFile(row.name)" command="extract">
+                    <el-dropdown-item
+                      v-if="!row.is_dir && isArchiveFile(row.name)"
+                      command="extract"
+                    >
                       <div class="i-ep-box mr-2"></div>
                       解压
                     </el-dropdown-item>
@@ -132,7 +183,11 @@
                       <div class="i-ep-scissor mr-2"></div>
                       剪切
                     </el-dropdown-item>
-                    <el-dropdown-item divided command="delete" class="!text-rose-500">
+                    <el-dropdown-item
+                      divided
+                      command="delete"
+                      class="!text-rose-500"
+                    >
                       <div class="i-ep-delete mr-2"></div>
                       删除
                     </el-dropdown-item>
@@ -146,12 +201,17 @@
 
       <div
         v-else
-        class="grid grid-cols-[repeat(auto-fill,minmax(146px,1fr))] gap-2"
+        class="file-grid-list grid grid-cols-[repeat(auto-fill,minmax(146px,1fr))] gap-3 p-4"
       >
         <div
           v-for="row in items"
           :key="row.path"
-          class="group relative min-h-[108px] cursor-pointer rounded-md border p-2.5 transition-colors"
+          class="group relative min-h-[108px] cursor-pointer rounded-md border p-3 transition-colors"
+          role="button"
+          tabindex="0"
+          :aria-label="`${row.is_dir ? '打开目录' : '打开文件'} ${row.name}`"
+          @keydown.enter.prevent="emit('item-click', row)"
+          @keydown.space.prevent="emit('toggle-selection', row)"
           :class="rowClass(row)"
           draggable="true"
           @click="handleRowClick(row, $event)"
@@ -170,10 +230,14 @@
           </div>
 
           <div class="mt-2 min-w-0 text-center">
-            <div class="line-clamp-2 min-h-9 break-all text-center text-[12px] font-black leading-[18px] text-default">
+            <div
+              class="line-clamp-2 min-h-9 break-all text-center text-sm font-medium leading-5 text-default"
+            >
               {{ row.name }}
             </div>
-            <div class="mt-1 flex min-w-0 items-center justify-center gap-1.5 text-center text-[10px] font-bold text-muted">
+            <div
+              class="mt-1 flex min-w-0 items-center justify-center gap-1.5 text-center text-xs text-muted"
+            >
               <span>{{ getFileTypeLabel(row) }}</span>
               <span class="text-muted/45">·</span>
               <span>{{ row.is_dir ? "-" : formatFileSize(row.size) }}</span>
@@ -198,7 +262,8 @@ import {
   isEditableFile,
   isImageFile,
 } from "../utils/fileDisplay";
-import type { FileSortMode } from "../utils/fileSort";
+import { toggleModifiedTimeSort, type FileSortMode } from "../utils/fileSort";
+import FileSortMenu from "./FileSortMenu.vue";
 import { isFileCommand, type FileCommand } from "../utils/fileActions";
 
 type FileViewMode = "detail" | "grid";
@@ -218,9 +283,14 @@ const emit = defineEmits<{
   (event: "item-drag-end"): void;
   (event: "item-drag-start", row: FileItem, dragEvent: DragEvent): void;
   (event: "item-click", row: FileItem): void;
-  (event: "sort-time"): void;
+  (event: "update:sortMode", value: FileSortMode): void;
   (event: "toggle-selection", row: FileItem): void;
 }>();
+
+const sortValue = computed({
+  get: () => props.sortMode,
+  set: (value: FileSortMode) => emit("update:sortMode", value),
+});
 
 let clickTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -235,7 +305,8 @@ const timeSortIcon = computed(() => {
 });
 
 const timeSortTitle = computed(() => {
-  if (props.sortMode === "mtime-desc") return "当前最新优先，点击切换为最早优先";
+  if (props.sortMode === "mtime-desc")
+    return "当前最新优先，点击切换为最早优先";
   if (props.sortMode === "mtime-asc") return "当前最早优先，点击切换为最新优先";
   return "按修改时间排序（最新优先）";
 });
@@ -275,3 +346,97 @@ onUnmounted(() => {
   if (clickTimer) clearTimeout(clickTimer);
 });
 </script>
+
+<style scoped>
+.file-sort-header {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  justify-self: start;
+  min-height: 32px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text-secondary);
+  font: inherit;
+  cursor: pointer;
+}
+.file-sort-header.is-numeric {
+  justify-self: end;
+}
+.file-sort-header[aria-pressed="true"] {
+  color: var(--el-color-primary);
+  font-weight: 600;
+}
+.file-sort-header:hover {
+  color: var(--text-default);
+}
+.file-sort-header:focus-visible {
+  outline: 2px solid var(--el-color-primary);
+  outline-offset: -2px;
+  border-radius: 4px;
+}
+
+.file-list-scroll {
+  container-type: inline-size;
+}
+.file-detail-grid {
+  display: grid;
+  grid-template-columns: minmax(180px, 1fr) 90px 96px 152px 36px;
+  column-gap: 12px;
+  padding-inline: 16px;
+}
+.file-detail-header {
+  min-height: 36px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-secondary);
+}
+.file-detail-row {
+  min-height: 46px;
+}
+.file-selection-button {
+  background: transparent;
+}
+.file-checkbox {
+  display: inline-flex;
+  width: 16px;
+  height: 16px;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--text-secondary);
+  border-radius: 3px;
+}
+.file-checkbox.is-checked {
+  border-color: var(--el-color-primary);
+  background: var(--button-primary-bg);
+  color: var(--button-primary-text);
+}
+.file-name-button {
+  border: 0;
+  background: transparent;
+  padding: 0;
+  text-align: left;
+  cursor: pointer;
+}
+@container (max-width: 700px) {
+  .file-detail-grid {
+    grid-template-columns: minmax(160px, 1fr) 80px 140px 32px;
+    column-gap: 8px;
+    padding-inline: 12px;
+  }
+  .file-type-column {
+    display: none;
+  }
+}
+@container (max-width: 480px) {
+  .file-detail-grid {
+    grid-template-columns: minmax(120px, 1fr) 64px 32px;
+  }
+  .file-detail-header > :nth-child(4),
+  .file-detail-row > :nth-child(4) {
+    display: none;
+  }
+}
+</style>

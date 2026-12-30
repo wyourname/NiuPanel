@@ -1,29 +1,33 @@
-import { onMounted, onUnmounted, type ComputedRef, type Ref } from "vue";
+import { useRoute, useRouter } from "vue-router";
+import {
+  onMounted,
+  onActivated,
+  watch,
+  onUnmounted,
+  type ComputedRef,
+  type Ref,
+} from "vue";
 import { useTaskStore } from "../stores/tasks";
 import type { TaskDetailTab, TaskLogViewerRef } from "./taskPageTypes";
 import { useTaskDetailLifecycle } from "./useTaskDetailLifecycle";
 import { useTaskListLifecycle } from "./useTaskListLifecycle";
-import type { Env, Task } from "@/types";
+import type { Task } from "@/types";
 
 type UseTasksPageLifecycleOptions = {
   activeDetailTab: Ref<TaskDetailTab>;
   closeLogStream: () => void;
   connectLogStream: () => void;
   currentTask: ComputedRef<Task | undefined>;
-  environments: Ref<Env[]>;
-  fetchEnvironments: () => Promise<void>;
   fetchRunTimeline: (id?: number, reload?: boolean) => unknown;
   loadScriptContent: () => unknown;
   logSearchQuery: Ref<string>;
   logViewRef: Ref<TaskLogViewerRef | null>;
   logVisible: Ref<boolean>;
-  openCreate: (environments?: Env[]) => void;
   openQuickCreate: () => void;
   resetLogArtifacts: () => void;
   searchQuery: Ref<string>;
   selectedHistoryRunId: Ref<number | null>;
   selectedIds: Ref<number[]>;
-  selectedTaskId: Ref<number | null>;
   selectionMode: Ref<boolean>;
   statusFilter: Ref<string>;
   taskStore: ReturnType<typeof useTaskStore>;
@@ -34,31 +38,30 @@ export function useTasksPageLifecycle({
   closeLogStream,
   connectLogStream,
   currentTask,
-  environments,
-  fetchEnvironments,
   fetchRunTimeline,
   loadScriptContent,
   logSearchQuery,
   logViewRef,
   logVisible,
-  openCreate,
   openQuickCreate,
   resetLogArtifacts,
   searchQuery,
   selectedHistoryRunId,
   selectedIds,
-  selectedTaskId,
   selectionMode,
   statusFilter,
   taskStore,
 }: UseTasksPageLifecycleOptions) {
-  const handleOpenCreateEvent = () => {
-    openCreate(environments.value);
-  };
-
-  const handleOpenQuickImportEvent = () => {
+  const route = useRoute();
+  const router = useRouter();
+  const applyRouteAction = () => {
+    if (route.name !== "tasks" || route.query.action !== "import") return;
     openQuickCreate();
+    const { action, ...query } = route.query;
+    void router.replace({ query });
   };
+  onActivated(applyRouteAction);
+  watch(() => route.fullPath, applyRouteAction);
 
   useTaskListLifecycle({
     searchQuery,
@@ -80,26 +83,18 @@ export function useTasksPageLifecycle({
     logVisible,
     resetLogArtifacts,
     selectedHistoryRunId,
-    selectedTaskId,
   });
 
   onMounted(() => {
-    taskStore.init();
-    fetchEnvironments();
-    window.addEventListener("niu:open-create", handleOpenCreateEvent);
-    window.addEventListener(
-      "niu:open-quick-import",
-      handleOpenQuickImportEvent,
+    void taskStore.init(
+      searchQuery.value,
+      statusFilter.value === "all" ? undefined : statusFilter.value,
     );
+    applyRouteAction();
   });
 
   onUnmounted(() => {
     closeLogStream();
     taskStore.stopStatusStream();
-    window.removeEventListener("niu:open-create", handleOpenCreateEvent);
-    window.removeEventListener(
-      "niu:open-quick-import",
-      handleOpenQuickImportEvent,
-    );
   });
 }

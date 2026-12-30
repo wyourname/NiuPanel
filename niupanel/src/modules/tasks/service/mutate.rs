@@ -4,7 +4,7 @@ use tokio::io::AsyncWriteExt;
 
 use super::{TaskService, infer_env_type};
 use crate::modules::share::service::build_safe_download_client;
-use crate::modules::tasks::models::{CreateTaskRequest, UpdateTaskRequest};
+use crate::modules::tasks::models::{CreateTaskRequest, QuickCreateUrlRequest, UpdateTaskRequest};
 use niupanel_common::error::{AppError, Result};
 use niupanel_common::filesystem::resolve_path;
 use niupanel_core::task::{
@@ -164,8 +164,12 @@ impl TaskService {
         db: &DatabaseConnection,
         _http_client: &reqwest::Client,
         user_id: i32,
-        url: String,
+        payload: QuickCreateUrlRequest,
     ) -> Result<tasks::Model> {
+        let QuickCreateUrlRequest {
+            url,
+            task: configuration,
+        } = payload;
         const MAX_QUICK_SCRIPT_SIZE: usize = 10 * 1024 * 1024;
         let (safe_client, safe_url) = build_safe_download_client(&url).await?;
         let mut parsed_url = reqwest::Url::parse(&safe_url)
@@ -286,24 +290,26 @@ impl TaskService {
         parsed_url.set_query(None);
         parsed_url.set_fragment(None);
 
-        let create_req = CreateTaskRequest {
-            name: task_name,
-            path: Some(filename.clone()),
-            command: None,
-            description: Some(format!("Created from URL: {}", parsed_url)),
-            env_type: env_type.to_string(),
-            env_version,
-            tags: None,
-            cron_schedule: Some(random_cron),
-            requirements: None,
-            variables: None,
-            notify: None,
-            cpu_limit: None,
-            timeout_sec: None,
-            memory_limit: None,
-            trigger_next_tasks: None,
-            random_config: None,
-        };
+        let create_req = configuration
+            .unwrap_or_else(|| CreateTaskRequest {
+                name: task_name,
+                path: None,
+                command: None,
+                description: Some(format!("Created from URL: {}", parsed_url)),
+                env_type: env_type.to_string(),
+                env_version,
+                tags: None,
+                cron_schedule: Some(random_cron),
+                requirements: None,
+                variables: None,
+                notify: None,
+                cpu_limit: None,
+                timeout_sec: None,
+                memory_limit: None,
+                trigger_next_tasks: None,
+                random_config: None,
+            })
+            .with_downloaded_script(filename);
 
         match Self::create_task(db, user_id, create_req).await {
             Ok(task) => Ok(task),

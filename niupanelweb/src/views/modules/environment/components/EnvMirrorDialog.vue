@@ -16,7 +16,6 @@
         <el-button @click="loadCurrentSettings">重新加载</el-button>
       </div>
       <el-form v-else label-position="top" :disabled="loading || submitting || !settings">
-        <p class="mb-4 text-xs leading-5 text-secondary">保存后用于当前面板后续的环境创建和依赖安装，已安装的包不受影响。</p>
         <el-form-item :label="filterType === 'python' ? 'Python 包下载源（PyPI）' : 'Node.js 包下载源（npm Registry）'">
           <div class="w-full">
             <EnvMirrorPresetSelect :is-mobile="appStore.isMobile" v-model="form.package_url" :presets="packagePresets" :disabled="Boolean(settings?.package_override)" />

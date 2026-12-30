@@ -1,185 +1,164 @@
 <template>
-  <div class="flex flex-col h-full bg-base">
-    <div class="shrink-0 border-b border-light bg-card px-5 py-4">
-      <div class="flex flex-col items-center">
-        <div
-          class="mb-2.5 h-12 w-12 rounded-lg bg-primary text-lg font-bold text-white flex-center"
-        >
-          {{ avatarText }}
-        </div>
-        <h2 class="mb-1 text-[16px] font-bold text-default">{{ username }}</h2>
-        <div
-          class="rounded-md border border-light bg-subtle px-2 py-0.5 text-[11px] font-medium text-muted"
-        >
-          {{ userRoleLabel }}
-        </div>
-      </div>
-    </div>
-
-    <div class="flex-1 space-y-3 overflow-y-auto p-4 custom-scrollbar">
-      <div
-        class="overflow-hidden rounded-lg border border-light bg-card divide-y divide-light"
-      >
-        <div
-          v-for="item in mainMenuItems"
-          :key="item.path"
-          class="group flex cursor-pointer items-center justify-between px-3 py-3 transition-colors hover:bg-subtle active:bg-soft"
-          @click="navigate(item)"
-        >
-          <div class="flex items-center gap-3">
-            <div
-              class="h-9 w-9 shrink-0 rounded-md text-[16px] flex-center"
-              :class="item.colorClass"
-            >
-              <div :class="item.icon"></div>
-            </div>
-            <div class="flex flex-col">
-              <span class="text-[13px] font-semibold text-default">{{
-                item.label
-              }}</span>
-              <span class="mt-0.5 text-[11px] text-muted">{{ item.desc }}</span>
-            </div>
-          </div>
-          <div
-            class="i-ep-arrow-right text-muted opacity-30 group-hover:opacity-60 transition-opacity text-sm"
-          ></div>
-        </div>
-      </div>
-
-      <div
-        v-if="subMenuItems.length > 0"
-        class="overflow-hidden rounded-lg border border-light bg-card divide-y divide-light"
-      >
-        <div
-          v-for="item in subMenuItems"
-          :key="item.path"
-          class="group flex cursor-pointer items-center justify-between px-3 py-3 transition-colors hover:bg-subtle active:bg-soft"
-          @click="navigate(item)"
-        >
-          <div class="flex items-center gap-3">
-            <div
-              class="h-9 w-9 shrink-0 rounded-md text-[16px] flex-center"
-              :class="item.colorClass"
-            >
-              <div :class="item.icon"></div>
-            </div>
-            <div class="flex flex-col">
-              <span class="text-[13px] font-semibold text-default">{{ item.label }}</span>
-              <span class="mt-0.5 text-[11px] text-muted">{{ item.desc }}</span>
-            </div>
-          </div>
-          <div
-            class="i-ep-arrow-right text-muted opacity-30 group-hover:opacity-60 transition-opacity text-sm"
-          ></div>
-        </div>
-      </div>
-
-      <div class="py-2 text-center text-[11px] text-muted">
-        {{ versionLabel }}
+  <div class="collection-workspace more-workspace">
+    <h1 class="sr-only">更多功能</h1>
+    <header class="collection-toolbar">
+      <label class="collection-search"
+        ><span class="i-ep-search" aria-hidden="true" /><input
+          v-model="query"
+          type="search"
+          aria-label="查找更多功能"
+          placeholder="查找功能或用途"
+      /></label>
+    </header>
+    <div class="more-directory custom-scrollbar">
+      <section v-for="group in groups" :key="group.id" class="more-group">
+        <h2>{{ group.label }}</h2>
+        <nav :aria-label="group.label" class="more-group-card">
+          <RouterLink
+            v-for="item in group.items"
+            :key="item.id"
+            :to="{ name: item.routeName }"
+            class="more-navigation-link"
+            ><span class="more-item-icon"
+              ><span :class="item.icon" /></span
+            ><span class="min-w-0 flex-1"
+              ><strong>{{ item.title }}</strong></span
+            ><span class="i-ep-arrow-right text-xs text-muted"
+          /></RouterLink>
+        </nav>
+      </section>
+      <div v-if="!groups.length" class="collection-empty">
+        <h2>没有匹配的功能</h2>
       </div>
     </div>
   </div>
 </template>
-
 <script setup lang="ts">
-import { computed, onMounted, ref } from "vue";
-import { useRouter, type LocationQueryRaw } from "vue-router";
-import { useUserStore } from "../../../stores/user";
-import { hasPermission } from "@/utils/permission";
-import { getVersion } from "@/api/settings";
-import { FRONTEND_VERSION, formatVersion } from "@/version";
-
-const router = useRouter();
-const userStore = useUserStore();
-
-const username = computed(() => userStore.userInfo.username || "Admin");
-const systemVersion = ref("");
-const userRoleLabel = computed(() => {
-  const role = userStore.userInfo.role || "user";
-  return role === "admin" ? "管理员" : "用户";
+import { computed, ref } from "vue";
+import { useAppearanceStore } from "@/stores/appearance";
+import { availableNavigation, desktopDockEntries } from "@/layout/navigation";
+import { useAppStore } from "@/stores/app";
+import { useRoute } from "vue-router";
+const appearance = useAppearanceStore();
+const app = useAppStore();
+const route = useRoute();
+const items = computed(() => {
+  const available = availableNavigation();
+  const dockIds = app.isMobile
+    ? ["overview", "tasks", ...appearance.preferences.mobileShortcuts]
+    : desktopDockEntries(available, appearance.preferences, route.name).map(
+        (item) => item.id,
+      );
+  return available.filter((item) => !dockIds.includes(item.id));
 });
-const avatarText = computed(() => username.value.charAt(0).toUpperCase());
-
-type MoreMenuItem = {
-  label: string;
-  desc: string;
-  path: string;
-  name: string;
-  perm: string;
-  icon: string;
-  colorClass: string;
-  query?: LocationQueryRaw;
+const query = ref("");
+const descriptions: Record<string, string> = {
+  overview: "待处理任务、运行状态与系统监控",
+  variables: "管理任务和全局环境变量",
+  environments: "安装运行环境并管理依赖",
+  extensions: "扩展安装、更新和权限",
+  git: "同步脚本仓库并导入任务",
+  share: "订阅脚本、导入资源与云端分发",
+  terminal: "打开服务器交互式终端",
+  settings: "账户、通知、安全与系统维护",
+  tasks: "查看执行状态和日志",
+  files: "浏览脚本并编辑文件",
+  apps: "打开已启用的扩展应用",
 };
-
-const allMenuItems: MoreMenuItem[] = [
-  {
-    label: "环境管理",
-    desc: "Python / Node / Shell",
-    path: "/environments",
-    name: "environments",
-    perm: "env:read",
-    icon: "i-carbon-container-services",
-    colorClass: "bg-blue-500/10 text-blue-500",
-  },
-  {
-    label: "扩展中心",
-    desc: "插件安装与应用管理",
-    path: "/extensions",
-    name: "extensions",
-    perm: "setting:read",
-    icon: "i-carbon-plug",
-    colorClass: "bg-emerald-500/10 text-emerald-500",
-  },
-  {
-    label: "Git 仓库",
-    desc: "自动化同步脚本库",
-    path: "/git",
-    name: "git",
-    perm: "git:read",
-    icon: "i-ep-refresh",
-    colorClass: "bg-indigo-500/10 text-indigo-500",
-  },
-  {
-    label: "系统终端",
-    desc: "Shell 访问",
-    path: "/terminal",
-    name: "terminal",
-    perm: "terminal:access",
-    icon: "i-carbon-terminal",
-    colorClass: "bg-emerald-500/10 text-emerald-500",
-  },
-  {
-    label: "系统设置",
-    desc: "通知、安全与维护",
-    path: "/settings",
-    name: "settings",
-    perm: "setting:read",
-    icon: "i-ep-setting",
-    colorClass: "bg-slate-500/10 text-slate-500",
-  },
-];
-
-const visibleMenuItems = computed(() =>
-  allMenuItems.filter((item) => hasPermission(item.perm)),
+const groups = computed(() =>
+  [
+    { id: "常用", label: "工作空间" },
+    { id: "工具", label: "运行与资源" },
+    { id: "系统", label: "面板管理" },
+  ]
+    .map((group) => ({
+      ...group,
+      items: items.value.filter(
+        (item) =>
+          item.group === group.id &&
+          `${item.title} ${descriptions[item.id] || ""}`
+            .toLowerCase()
+            .includes(query.value.trim().toLowerCase()),
+      ),
+    }))
+    .filter((group) => group.items.length),
 );
-
-const mainMenuItems = computed(() => visibleMenuItems.value.slice(0, 4));
-const subMenuItems = computed(() => visibleMenuItems.value.slice(4));
-const versionLabel = computed(() => {
-  const version = systemVersion.value.trim();
-  return `服务端 ${formatVersion(version)} · Web ${formatVersion(FRONTEND_VERSION)}`;
-});
-
-onMounted(async () => {
-  try {
-    const response = await getVersion();
-    systemVersion.value = response.data?.trim() ?? "";
-  } catch {
-    systemVersion.value = "";
-  }
-});
-
-const navigate = (item: MoreMenuItem) => {
-  router.push({ name: item.name, query: item.query });
-};
 </script>
+<style scoped>
+.more-directory {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: grid;
+  align-content: start;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+  gap: 20px;
+}
+.more-group h2 {
+  margin: 0 4px 8px;
+  font-size: 12px;
+  color: var(--text-muted);
+  font-weight: 500;
+}
+.more-group-card {
+  overflow: hidden;
+  border: 1px solid var(--border-light);
+  border-radius: 12px;
+  background: var(--bg-card);
+  box-shadow: var(--shadow-surface);
+}
+.more-navigation-link {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  min-height: 54px;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--border-light);
+  color: var(--text-default);
+  text-decoration: none;
+  transition:
+    background-color 0.14s ease,
+    color 0.14s ease;
+}
+.more-navigation-link:last-child {
+  border-bottom: 0;
+}
+.more-item-icon {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+  border: 1px solid var(--border-light);
+  border-radius: 8px;
+  background: var(--bg-subtle);
+  color: var(--text-secondary);
+  font-size: 17px;
+  transition:
+    background-color 0.14s ease,
+    color 0.14s ease,
+    border-color 0.14s ease;
+}
+.more-navigation-link strong {
+  display: block;
+  font-size: 13.5px;
+  font-weight: 600;
+}
+.more-navigation-link:hover,
+.more-navigation-link:focus-visible {
+  background: var(--bg-subtle);
+  color: var(--text-default);
+}
+.more-navigation-link:hover .more-item-icon {
+  background: var(--accent-subtle-bg);
+  border-color: var(--accent-subtle-border);
+  color: var(--accent-subtle-text);
+}
+@media (max-width: 768px) {
+  .more-directory {
+    padding: 0 12px 12px;
+    gap: 16px;
+  }
+}
+</style>

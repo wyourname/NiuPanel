@@ -1,32 +1,32 @@
 <template>
-  <div class="h-full min-h-0">
-    <WorkspaceAppFrame
-      v-if="!appStore.isMobile"
-      content-class="overflow-hidden"
-    >
-      <template #toolbar>
-        <SharePageHeader
-          v-model:active-tab="activeTab"
-          :is-mobile="appStore.isMobile"
-          @open-import="importDialogVisible = true"
-          @open-sources="marketSourceDialogVisible = true"
-        />
-      </template>
-
-      <div v-if="activeTab === 'market'" class="h-full overflow-hidden">
+  <div class="collection-workspace share-workspace">
+    <h1 class="sr-only">分享中心</h1>
+    <SharePageHeader
+      v-model:active-tab="activeTab"
+      v-model:search-query="marketQuery"
+      :is-mobile="appStore.isMobile"
+      @open-import="importDialogVisible = true"
+      @open-sources="marketSourceDialogVisible = true"
+    />
+    <section class="collection-panel" aria-label="分享资源">
+      <div v-if="activeTab === 'market'" class="min-h-0 flex-1 overflow-hidden">
         <ShareMarketTable
-          :data="marketScripts"
+          :data="filteredMarketScripts"
+          :search-query="marketQuery"
           :loading="loadingMarket"
+          :error="marketError"
+          @retry="fetchMarketScripts"
           @install="handleInstallFromMarket"
           @open-sources="marketSourceDialogVisible = true"
         />
       </div>
-
-      <div v-if="activeTab === 'import'" class="h-full overflow-hidden">
+      <div
+        v-else-if="activeTab === 'import'"
+        class="min-h-0 flex-1 overflow-hidden"
+      >
         <ShareImportHistory ref="historyRef" @update="handleReimport" />
       </div>
-
-      <div v-else-if="activeTab === 'manage'" class="h-full overflow-hidden">
+      <div v-else class="flex min-h-0 flex-1 flex-col overflow-hidden">
         <ShareStationPanel
           :config-form="configForm"
           :is-mobile="appStore.isMobile"
@@ -43,77 +43,7 @@
           @update-content="handleUpdateContent"
         />
       </div>
-    </WorkspaceAppFrame>
-
-    <div
-      v-else
-      class="relative flex h-full flex-col overflow-hidden bg-base p-4 md:p-3"
-      :class="[appStore.isMobile ? 'gap-1' : 'gap-4']"
-    >
-      <div class="flex-1 overflow-hidden relative flex flex-col">
-        <div
-          class="mx-auto flex h-full w-full max-w-5xl flex-col"
-          :class="[appStore.isMobile ? '' : 'gap-4']"
-        >
-          <SharePageHeader
-            v-model:active-tab="activeTab"
-            :is-mobile="appStore.isMobile"
-            @open-import="importDialogVisible = true"
-            @open-sources="marketSourceDialogVisible = true"
-          />
-
-          <div
-            class="relative flex flex-1 flex-col overflow-hidden bg-card sm:border sm:border-b-0 sm:border-light"
-            :class="[appStore.isMobile ? 'mt-2' : '']"
-          >
-            <div
-              v-if="activeTab === 'market'"
-              class="flex h-full flex-col overflow-hidden bg-subtle dark:bg-subtle"
-            >
-              <ShareMarketTable
-                :data="marketScripts"
-                :loading="loadingMarket"
-                @install="handleInstallFromMarket"
-                @open-sources="marketSourceDialogVisible = true"
-              />
-            </div>
-
-            <div
-              v-if="activeTab === 'import'"
-              class="flex h-full flex-col overflow-hidden"
-            >
-              <div class="flex-1 flex flex-col overflow-hidden relative bg-subtle dark:bg-subtle">
-                <div class="flex-1 overflow-hidden relative min-h-0">
-                  <ShareImportHistory ref="historyRef" @update="handleReimport" />
-                </div>
-              </div>
-            </div>
-
-            <div
-              v-else-if="activeTab === 'manage'"
-              class="flex h-full flex-col overflow-hidden"
-            >
-              <ShareStationPanel
-                :config-form="configForm"
-                :is-mobile="appStore.isMobile"
-                :loading-list="loadingList"
-                :on-refresh="fetchStationList"
-                :saving-config="savingConfig"
-                :station-list="stationList"
-                :station-stats="stationStats"
-                @configure="showStationConfig"
-                @copy-link="copyLink"
-                @delete="handleDelete"
-                @edit="openEditDialog"
-                @save-config="handleSaveConfig"
-                @update-content="handleUpdateContent"
-              />
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-
+    </section>
     <MarketSourceDialog
       v-model="marketSourceDialogVisible"
       @update-scripts="fetchMarketScripts"
@@ -134,8 +64,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, watch, onMounted } from "vue";
-import WorkspaceAppFrame from "../../../components/workspace/WorkspaceAppFrame.vue";
+import { computed, ref, watch, onMounted } from "vue";
 import { useAppStore } from "../../../stores/app";
 
 import ShareEditDialog from "./components/ShareEditDialog.vue";
@@ -149,6 +78,15 @@ import { useShareMarket } from "./composables/useShareMarket";
 import { useShareStationManagement } from "./composables/useShareStationManagement";
 
 const appStore = useAppStore();
+const marketQuery = ref("");
+const filteredMarketScripts = computed(() => {
+  const query = marketQuery.value.trim().toLowerCase();
+  return marketScripts.value.filter((item) =>
+    `${item.script.name} ${item.script.description || ""} ${item.source_name} ${(item.script.tags || []).join(" ")}`
+      .toLowerCase()
+      .includes(query),
+  );
+});
 
 type ShareTab = "market" | "import" | "manage";
 
@@ -168,7 +106,8 @@ const historyRef = ref<ShareImportHistoryExpose | null>(null);
 const importDialogVisible = ref(false);
 const marketSourceDialogVisible = ref(false);
 
-const { fetchMarketScripts, loadingMarket, marketScripts } = useShareMarket();
+const { fetchMarketScripts, loadingMarket, marketScripts, marketError } =
+  useShareMarket();
 
 const handleInstallFromMarket = (url: string) => {
   importDialogVisible.value = true;

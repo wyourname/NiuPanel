@@ -1,116 +1,176 @@
 <template>
-  <transition name="el-fade-in" mode="out-in">
-    <div
-      v-if="selectionMode"
-      key="select-header"
-      class="h-14 px-3 flex items-center justify-between border-b border-base bg-card shrink-0"
-    >
+  <div class="task-library-heading" :class="{ 'is-selecting': selectionMode }">
+    <h1 class="sr-only">任务</h1>
+    <template v-if="selectionMode">
       <button
-        class="h-8 px-2 rounded-md text-[11px] font-semibold text-rose-500 hover:bg-rose-500/5 transition-colors"
+        type="button"
+        class="desk-secondary-button"
         @click="emit('cancel-selection')"
       >
-        退出多选
+        <span class="i-ep-arrow-left" aria-hidden="true"></span>退出多选
       </button>
-      <span class="text-[12px] font-bold text-default">已选 {{ selectedCount }} 项</span>
+      <span class="task-selection-count">已选 {{ selectedCount }} 项</span>
       <button
-        class="h-8 px-2 rounded-md text-[11px] font-semibold text-primary hover:bg-primary/5 transition-colors"
+        type="button"
+        class="desk-secondary-button"
         @click="emit('select-all')"
       >
         {{ isAllSelected ? "取消全选" : "选择全部" }}
       </button>
-    </div>
-
-    <div
-      v-else
-      key="normal-header"
-      class="task-library-heading shrink-0 border-b border-base px-4 py-4"
-    >
-      <div class="mb-3 flex h-9 items-center justify-between">
-        <div class="min-w-0">
-          <div class="flex items-baseline gap-2">
-            <h1 class="m-0 text-[18px] font-bold text-default">任务库</h1>
-            <span class="text-[11px] font-semibold text-muted">{{ totalTasks }} 个</span>
-          </div>
-        </div>
-        <div class="flex items-center gap-1">
-          <button
-            type="button"
-            class="h-8 w-8 rounded-md text-secondary flex-center transition-colors hover:bg-soft hover:text-default"
-            title="批量操作"
-            @click="selectionModeValue = true"
-          >
-            <span class="i-ep-finished text-[14px]"></span>
-          </button>
-          <el-dropdown trigger="click">
-            <button
-              type="button"
-              class="toolbar-button toolbar-button--primary !min-h-8 h-8 gap-1.5 !px-2.5 !text-[11px]"
-              title="新建任务"
-            >
-              <span class="i-ep-plus text-[15px]"></span>
-              新建
-            </button>
-            <template #dropdown>
-              <el-dropdown-menu class="modern-dropdown">
-                <el-dropdown-item @click="emit('create')">
-                  <span class="i-ep-plus mr-2"></span>新建任务
-                </el-dropdown-item>
-                <el-dropdown-item @click="emit('quick-create')">
-                  <span class="i-ep-link mr-2"></span>从 URL 导入
-                </el-dropdown-item>
-              </el-dropdown-menu>
-            </template>
-          </el-dropdown>
-        </div>
-      </div>
-      <label class="group flex h-9 items-center rounded-md border border-light bg-base px-2.5 focus-within:border-primary/40">
-        <span class="i-ep-search mr-2 text-[13px] text-muted group-focus-within:text-primary"></span>
-        <input
+    </template>
+    <template v-else>
+      <label class="task-desk-search"
+        ><span class="i-ep-search" aria-hidden="true"></span
+        ><input
           v-model="searchValue"
-          placeholder="搜索任务名称、脚本或环境"
-          class="task-search-input h-full min-w-0 flex-1 border-none bg-transparent text-[12px] font-medium text-default outline-none"
-        />
-      </label>
-    </div>
-  </transition>
+          type="search"
+          aria-label="搜索任务名称、脚本或环境"
+          placeholder="搜索任务、脚本或环境"
+      /></label>
+      <div class="task-library-filters"><slot name="filters" /></div>
+      <div class="task-library-actions">
+        <button
+          type="button"
+          class="desk-secondary-button task-batch-button"
+          aria-label="批量操作"
+          @click="selectionModeValue = true"
+        >
+          <span class="i-ep-finished" aria-hidden="true"></span
+          ><span>多选</span>
+        </button>
+        <el-button type="primary" @click="emit('create')">新建任务</el-button>
+      </div>
+    </template>
+  </div>
 </template>
 
 <script setup lang="ts">
 import { computed } from "vue";
-
 const props = defineProps<{
   isAllSelected: boolean;
   searchQuery: string;
   selectedCount: number;
   selectionMode: boolean;
-  totalTasks: number;
 }>();
-
 const emit = defineEmits<{
   (event: "cancel-selection"): void;
   (event: "create"): void;
-  (event: "quick-create"): void;
   (event: "select-all"): void;
   (event: "update:searchQuery", value: string): void;
   (event: "update:selectionMode", value: boolean): void;
 }>();
-
 const searchValue = computed({
   get: () => props.searchQuery,
   set: (value: string) => emit("update:searchQuery", value),
 });
-
 const selectionModeValue = computed({
   get: () => props.selectionMode,
   set: (value: boolean) => emit("update:selectionMode", value),
 });
 </script>
-
 <style scoped>
-.task-library-heading { background: var(--surface-inset); }
-
-.task-search-input::placeholder {
+.task-library-heading {
+  display: flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  min-width: 0;
+  min-height: 52px;
+  column-gap: 12px;
+  row-gap: 8px;
+  padding: 6px 0 10px;
+  flex-shrink: 0;
+}
+.task-library-filters {
+  flex: 0 0 auto;
+  min-width: 0;
+}
+.task-library-actions {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  min-width: 0;
+  margin-left: auto;
+  gap: 8px;
+}
+.task-desk-search {
+  display: flex;
+  flex: 0 1 280px;
+  align-items: center;
+  gap: 8px;
+  min-width: 160px;
+  height: 36px;
+  padding: 0 11px;
+  border: 1px solid var(--border-light);
+  border-radius: 8px;
+  background: var(--bg-card);
   color: var(--text-muted);
-  opacity: 0.7;
+  box-shadow: var(--shadow-sm);
+  transition:
+    border-color 0.15s ease,
+    box-shadow 0.15s ease;
+}
+.task-desk-search:hover {
+  border-color: var(--border-base);
+}
+.task-desk-search:focus-within {
+  border-color: var(--brand-primary);
+  box-shadow: var(--focus-ring);
+}
+.task-desk-search > span {
+  flex-shrink: 0;
+  font-size: 14px;
+}
+.task-desk-search input {
+  min-width: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--text-default);
+  font-size: 13px;
+}
+.task-desk-search input::placeholder {
+  color: var(--text-muted);
+}
+.task-library-actions :deep(.el-button) {
+  min-height: 34px;
+  padding: 0 13px;
+}
+.task-selection-count {
+  margin-right: auto;
+  font-size: 13px;
+  font-weight: 600;
+}
+@container (max-width: 680px) {
+  .task-library-heading {
+    flex-wrap: wrap;
+  }
+  .task-library-filters {
+    order: 3;
+    flex-basis: 100%;
+  }
+  .task-desk-search {
+    flex: 1;
+    max-width: none;
+  }
+}
+@container (max-width:560px) {
+  .task-library-heading {
+    gap: 8px;
+  }
+  .task-library-heading.is-selecting {
+    flex-wrap: wrap;
+  }
+  .task-library-actions {
+    gap: 6px;
+  }
+  .task-desk-search {
+    flex: 1;
+    min-width: 0;
+  }
+  .task-batch-button span:last-child {
+    display: none;
+  }
 }
 </style>

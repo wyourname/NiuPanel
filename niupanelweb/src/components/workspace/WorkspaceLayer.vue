@@ -1,13 +1,15 @@
 <template>
   <div
     v-if="workspace.windows.length > 0"
-    class="fixed inset-0 z-40 pointer-events-none"
+    class="absolute inset-0 z-40 pointer-events-none"
   >
     <template v-if="!appStore.isMobile">
       <WorkspaceWindow
-        v-for="item in workspace.visibleWindows"
+        v-for="item in workspace.windows"
+        v-show="!item.minimized"
         :key="item.id"
         :window="item"
+        :area="workspace.area"
         :active="workspace.activeWindowId === item.id"
         class="pointer-events-auto"
         @close="workspace.requestCloseWindow(item.id)"
@@ -48,9 +50,11 @@
     <template v-else>
       <section
         v-if="workspace.activeWindow"
-        class="mobile-dock-safe pointer-events-auto fixed inset-0 z-40 flex flex-col bg-base"
+        class="app-viewport pointer-events-auto fixed inset-0 z-40 flex flex-col bg-base"
       >
-        <header class="h-14 shrink-0 border-b border-light bg-card px-3 flex items-center gap-3">
+        <header
+          class="h-14 shrink-0 border-b border-light bg-card px-3 flex items-center gap-3"
+        >
           <button
             type="button"
             class="accent-subtle h-9 w-9 rounded-md flex-center transition-colors"
@@ -63,7 +67,10 @@
             <div class="truncate text-sm font-bold text-default">
               {{ workspace.activeWindow.title }}
             </div>
-            <div v-if="workspace.activeWindow.subtitle" class="truncate text-[10px] font-medium text-muted">
+            <div
+              v-if="workspace.activeWindow.subtitle"
+              class="truncate text-[10px] font-medium text-muted"
+            >
               {{ workspace.activeWindow.subtitle }}
             </div>
           </div>
@@ -108,9 +115,15 @@
           <PluginHostView
             v-else-if="isPluginWindow(workspace.activeWindow.appId)"
             :plugin-id="pluginPayload(workspace.activeWindow.payload).pluginId"
-            :route-path="pluginPayload(workspace.activeWindow.payload).routePath"
-            :route-query="pluginPayload(workspace.activeWindow.payload).routeQuery"
-            @navigate="workspace.navigatePluginWindow(workspace.activeWindow.id, $event)"
+            :route-path="
+              pluginPayload(workspace.activeWindow.payload).routePath
+            "
+            :route-query="
+              pluginPayload(workspace.activeWindow.payload).routeQuery
+            "
+            @navigate="
+              workspace.navigatePluginWindow(workspace.activeWindow.id, $event)
+            "
           />
           <component
             :is="appComponent(workspace.activeWindow.appId)"
@@ -123,7 +136,8 @@
 </template>
 
 <script setup lang="ts">
-import { defineAsyncComponent } from "vue";
+import { useMobileBackCloseAction } from "@/composables/useMobileBackCloseAction";
+import { computed, defineAsyncComponent } from "vue";
 import { useAppStore } from "@/stores/app";
 import { useWorkspaceStore } from "@/stores/workspace";
 import type {
@@ -152,6 +166,11 @@ const TaskLogWorkspaceWindow = defineAsyncComponent(
 
 const appStore = useAppStore();
 const workspace = useWorkspaceStore();
+useMobileBackCloseAction({
+  appStore,
+  visible: computed(() => appStore.isMobile && !!workspace.activeWindow),
+  close: () => workspace.requestCloseActiveWindow(),
+});
 
 const taskLogPayload = (payload: WorkspaceWindowPayload) =>
   payload as TaskLogWindowPayload;

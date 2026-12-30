@@ -1,6 +1,39 @@
 <template>
   <div class="relative flex h-full min-h-0 flex-col overflow-hidden bg-base">
-    <LogConnectionStatus :state="sessionStore.sessions.get(sessionKey)?.status" @retry="sessionStore.retry(sessionKey)" />
+    <div
+      v-if="!isMobile"
+      class="flex shrink-0 items-center gap-2 border-b border-light bg-card px-3 py-2"
+    >
+      <button
+        type="button"
+        class="desk-secondary-button"
+        @click="workspace.openTaskEditorWindow(currentTask, 'script')"
+      >
+        <span class="i-carbon-edit" aria-hidden="true"></span>编辑脚本
+      </button>
+      <button
+        type="button"
+        class="desk-secondary-button"
+        @click="workspace.openTaskEditorWindow(currentTask, 'edit')"
+      >
+        <span class="i-carbon-settings" aria-hidden="true"></span>任务设置
+      </button>
+      <button
+        type="button"
+        class="desk-secondary-button ml-auto"
+        @click="
+          workspace.openTaskLogWindow(currentTask, activeRunId, {
+            newWindow: true,
+          })
+        "
+      >
+        <span class="i-carbon-new-tab" aria-hidden="true"></span>新开日志窗口
+      </button>
+    </div>
+    <LogConnectionStatus
+      :state="sessionStore.sessions.get(sessionKey)?.status"
+      @retry="sessionStore.retry(sessionKey)"
+    />
     <div class="relative min-h-0 flex-1 overflow-hidden">
       <LogViewer
         ref="logViewerRef"
@@ -12,7 +45,9 @@
         v-if="historyPanelVisible"
         class="absolute inset-2 z-20 flex flex-col overflow-hidden rounded-lg border border-light bg-card shadow-sm sm:left-auto sm:w-[310px]"
       >
-        <div class="grid h-9 shrink-0 grid-cols-[minmax(0,1fr)_auto] items-center border-b border-slate-900/8 px-3 dark:border-white/8">
+        <div
+          class="grid h-9 shrink-0 grid-cols-[minmax(0,1fr)_auto] items-center border-b border-slate-900/8 px-3 dark:border-white/8"
+        >
           <div class="text-[12px] font-black text-default">历史记录</div>
           <div class="flex items-center gap-1">
             <button
@@ -22,7 +57,10 @@
               aria-label="刷新历史"
               @click="fetchHistory(true)"
             >
-              <div class="i-ep-refresh text-[13px]" :class="{ 'animate-spin': historyLoading }"></div>
+              <div
+                class="i-ep-refresh text-[13px]"
+                :class="{ 'animate-spin': historyLoading }"
+              ></div>
             </button>
             <button
               type="button"
@@ -60,7 +98,10 @@
             </div>
           </button>
 
-          <div v-loading="historyLoading && historyPage === 1" class="space-y-1.5">
+          <div
+            v-loading="historyLoading && historyPage === 1"
+            class="space-y-1.5"
+          >
             <button
               v-for="run in historyRuns"
               :key="run.id"
@@ -94,7 +135,11 @@
                 <div
                   v-if="run.pid"
                   class="mt-1 inline-flex rounded px-1.5 py-0.5 text-[10px] font-semibold"
-                  :class="activeRunId === run.id ? 'bg-[var(--accent-subtle-bg)] text-[var(--accent-subtle-text)]' : 'bg-subtle text-muted'"
+                  :class="
+                    activeRunId === run.id
+                      ? 'bg-[var(--accent-subtle-bg)] text-[var(--accent-subtle-text)]'
+                      : 'bg-subtle text-muted'
+                  "
                 >
                   PID {{ run.pid }}
                 </div>
@@ -126,16 +171,17 @@
     </div>
 
     <footer class="shrink-0 border-t border-light bg-card px-3 py-2">
-      <div
-        class="flex min-h-10 flex-wrap items-center gap-2"
-      >
+      <div class="flex min-h-10 flex-wrap items-center gap-2">
         <button
           type="button"
           class="flex h-9 min-w-[150px] cursor-pointer items-center gap-2 rounded-md px-2 text-left transition-colors hover:bg-subtle"
           :title="currentTask.name"
           @click="selectLiveLog"
         >
-          <div class="h-2.5 w-2.5 shrink-0 rounded-full" :class="statusDotClass"></div>
+          <div
+            class="h-2.5 w-2.5 shrink-0 rounded-full"
+            :class="statusDotClass"
+          ></div>
           <div class="min-w-0 flex-1">
             <div class="truncate text-[12px] font-black leading-4 text-default">
               {{ activeModeLabel }}
@@ -146,7 +192,9 @@
           </div>
         </button>
 
-        <div class="flex shrink-0 items-center gap-1 border-l border-light pl-2">
+        <div
+          class="flex shrink-0 items-center gap-1 border-l border-light pl-2"
+        >
           <button
             v-if="showRunButton"
             type="button"
@@ -178,7 +226,10 @@
             <div class="i-ep-refresh text-[15px]"></div>
           </button>
           <button
-            v-if="currentTask.status === 'Running' || currentTask.status === 'Paused'"
+            v-if="
+              currentTask.status === 'Running' ||
+              currentTask.status === 'Paused'
+            "
             type="button"
             class="h-8 w-8 cursor-pointer rounded-md text-rose-600 flex-center transition-colors hover:bg-rose-500/10 dark:text-rose-300"
             title="停止"
@@ -217,7 +268,9 @@
           <button
             type="button"
             class="h-8 w-8 shrink-0 cursor-pointer rounded-md flex-center transition-colors hover:bg-subtle"
-            :class="onlyShowMatches ? 'text-primary' : 'text-muted hover:text-default'"
+            :class="
+              onlyShowMatches ? 'text-primary' : 'text-muted hover:text-default'
+            "
             title="只看匹配"
             :aria-pressed="onlyShowMatches"
             aria-label="只显示匹配日志"
@@ -228,7 +281,9 @@
           <button
             type="button"
             class="h-8 w-8 shrink-0 cursor-pointer rounded-md flex-center transition-colors hover:bg-subtle"
-            :class="wrapEnabled ? 'text-primary' : 'text-muted hover:text-default'"
+            :class="
+              wrapEnabled ? 'text-primary' : 'text-muted hover:text-default'
+            "
             title="换行"
             :aria-pressed="wrapEnabled"
             aria-label="切换日志换行"
@@ -266,7 +321,11 @@
           <button
             type="button"
             class="h-8 w-8 shrink-0 cursor-pointer rounded-md flex-center transition-colors hover:bg-subtle"
-            :class="historyPanelVisible ? 'text-primary' : 'text-muted hover:text-default'"
+            :class="
+              historyPanelVisible
+                ? 'text-primary'
+                : 'text-muted hover:text-default'
+            "
             title="历史记录"
             :aria-pressed="historyPanelVisible"
             aria-label="切换历史记录"
@@ -291,6 +350,7 @@ import {
 } from "@/composables/useTaskPresentation";
 import LogViewer from "@/components/common/LogViewer.vue";
 import { useTaskStore } from "@/stores/tasks";
+import { useWorkspaceStore } from "@/stores/workspace";
 import LogConnectionStatus from "@/components/common/LogConnectionStatus.vue";
 import { useWorkspaceLogSessionStore } from "@/stores/workspaceLogSessions";
 import type { Task, TaskRunHistoryItem, TaskStatus } from "@/types";
@@ -304,6 +364,7 @@ const props = defineProps<{
 }>();
 
 const taskStore = useTaskStore();
+const workspace = useWorkspaceStore();
 const sessionStore = useWorkspaceLogSessionStore();
 const logViewerRef = ref<TaskLogViewerRef | null>(null);
 const searchInputRef = ref<{ focus?: () => void } | null>(null);
@@ -329,7 +390,9 @@ const currentTask = computed<Task>(() => {
 });
 
 const streamRunId = computed(() =>
-  typeof currentTask.value.run_id === "number" ? currentTask.value.run_id : null,
+  typeof currentTask.value.run_id === "number"
+    ? currentTask.value.run_id
+    : null,
 );
 
 const sessionKey = computed(
@@ -417,7 +480,10 @@ const connect = async () => {
   const viewer = logViewerRef.value;
   if (!viewer) return;
 
-  if (activeRunId.value || !["Running", "Paused"].includes(currentTask.value.status)) {
+  if (
+    activeRunId.value ||
+    !["Running", "Paused"].includes(currentTask.value.status)
+  ) {
     loadReadonlyLog();
     return;
   }
@@ -428,7 +494,10 @@ const connect = async () => {
     sessionKey.value,
     props.payload.taskId,
     streamRunId.value,
-    (content, reset) => { if (reset) viewer.reset?.(); viewer.write?.(content); },
+    (content, reset) => {
+      if (reset) viewer.reset?.();
+      viewer.write?.(content);
+    },
   );
   sessionStore.connectLive(
     sessionKey.value,

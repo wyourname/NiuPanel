@@ -1,4 +1,4 @@
-import { defineAsyncComponent, type Component } from "vue";
+import { defineAsyncComponent, h, type Component } from "vue";
 
 type MonacoEditorComponent = Component;
 
@@ -56,8 +56,10 @@ export const createAsyncMonacoEditor = () =>
       return monacoEditorPromise;
     },
     loadingComponent: {
-      template:
-        '<div class="flex-center h-full"><div class="i-ep-loading animate-spin text-2xl"></div></div>',
+      render: () =>
+        h("div", { class: "flex-center h-full" }, [
+          h("div", { class: "i-ep-loading animate-spin text-2xl" }),
+        ]),
     },
     delay: 120,
     timeout: 30000,

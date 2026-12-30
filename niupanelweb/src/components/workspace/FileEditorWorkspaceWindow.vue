@@ -5,7 +5,9 @@
     >
       <div class="min-w-0 flex-1 flex items-center gap-2">
         <div class="i-ep-folder-opened shrink-0 text-[13px] text-muted"></div>
-        <span class="truncate font-mono text-[10px] font-semibold text-secondary">
+        <span
+          class="truncate font-mono text-[10px] font-semibold text-secondary"
+        >
           {{ payload.filePath }}
         </span>
       </div>
@@ -31,7 +33,11 @@
       <button
         type="button"
         class="h-8 shrink-0 cursor-pointer rounded-md px-3 text-[11px] font-bold flex-center gap-1.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/35 disabled:cursor-not-allowed disabled:opacity-50"
-        :class="isDirty ? 'bg-primary text-white hover:bg-primary/90' : 'bg-soft text-secondary'"
+        :class="
+          isDirty
+            ? 'primary-fill hover:bg-primary/90'
+            : 'bg-soft text-secondary'
+        "
         :disabled="loading || saving || !isDirty"
         :aria-label="saving ? '正在保存文件' : '保存文件'"
         @click="saveFile"
@@ -44,7 +50,10 @@
       </button>
     </div>
 
-    <div v-if="loading" class="min-h-0 flex-1 bg-[var(--editor-bg)] flex-center">
+    <div
+      v-if="loading"
+      class="min-h-0 flex-1 bg-[var(--editor-bg)] flex-center"
+    >
       <div class="flex items-center gap-2 text-xs font-bold text-muted">
         <div class="i-ep-loading animate-spin text-base text-primary"></div>
         正在加载文件
@@ -126,7 +135,9 @@ const loadFile = async () => {
   session.loadError = "";
 
   try {
-    const response = await fileManagerApi.readFileContent(props.payload.filePath);
+    const response = await fileManagerApi.readFileContent(
+      props.payload.filePath,
+    );
     const nextContent = response.data ?? "";
     session.content = nextContent;
     session.savedContent = nextContent;

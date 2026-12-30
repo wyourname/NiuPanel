@@ -7,7 +7,6 @@ type UseTaskDialogBackActionsOptions = {
   logVisible: Ref<boolean>;
   shareVisible: Ref<boolean>;
   variableEditorVisible: Ref<boolean>;
-  wizardVisible: Ref<boolean>;
 };
 
 export function useTaskDialogBackActions({
@@ -15,15 +14,7 @@ export function useTaskDialogBackActions({
   logVisible,
   shareVisible,
   variableEditorVisible,
-  wizardVisible,
 }: UseTaskDialogBackActionsOptions) {
-  useMobileBackCloseAction({
-    appStore,
-    visible: wizardVisible,
-    close: () => {
-      wizardVisible.value = false;
-    },
-  });
   useMobileBackCloseAction({
     appStore,
     visible: logVisible,

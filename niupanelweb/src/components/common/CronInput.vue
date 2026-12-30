@@ -1,96 +1,66 @@
 <template>
-  <div class="cron-input-container w-full flex flex-col gap-2">
-    <div class="flex items-center gap-2">
-      <el-input
-        v-model="internalValue"
-        placeholder="* * * * * (分 时 日 月 周)"
-        class="font-mono flex-1"
-        @input="handleInput"
-        clearable
-      >
-        <template #prefix>
-          <div class="i-ep-timer text-muted"></div>
-        </template>
-      </el-input>
-
-      <el-dropdown trigger="click" @command="applyPreset">
-        <el-button plain>
-          <div class="i-ep-magic-stick mr-1"></div>
-          预设
-        </el-button>
-        <template #dropdown>
-          <el-dropdown-menu>
-            <el-dropdown-item
-              v-for="p in presets"
-              :key="p.value"
-              :command="p.value"
-            >
-              <div class="flex flex-col">
-                <span class="font-bold text-xs">{{ p.label }}</span>
-                <code class="text-[10px] text-muted opacity-70">{{
-                  p.value
-                }}</code>
-              </div>
-            </el-dropdown-item>
-          </el-dropdown-menu>
-        </template>
-      </el-dropdown>
-    </div>
-
-    <!-- Info/Preview Area -->
-    <div
-      v-if="internalValue?.trim()"
-      class="flex flex-col gap-1.5 p-2.5 bg-base/50 rounded-lg border border-base/30"
+  <div class="cron-input-container flex flex-col gap-3">
+    <el-select
+      :model-value="selectedPreset"
+      aria-label="执行计划"
+      placeholder="选择预设，或自定义 Cron"
+      @update:model-value="selectPreset"
     >
-      <!-- 1. Translation Area -->
-      <div class="flex items-start gap-2">
-        <div
-          class="shrink-0 mt-0.5"
-          :class="
-            parseResult.valid
-              ? 'i-ep-info-filled text-primary'
-              : 'i-ep-warning text-rose-500'
-          "
-        ></div>
-        <div class="flex flex-col overflow-hidden justify-center">
-          <span
-            class="text-xs font-bold"
-            :class="parseResult.valid ? 'text-default' : 'text-rose-500'"
-          >
-            {{ parseResult.valid ? "运行规则" : "表达式错误" }}
-          </span>
-        </div>
-      </div>
-
-      <!-- 2. Next Runs Area (Only if valid) -->
-      <div
-        v-if="parseResult.valid && parseResult.nextRuns.length > 0"
-        class="flex flex-col gap-1 border-t border-base mt-1 pt-1.5"
-      >
-        <span class="text-[10px] font-semibold text-muted"
-          >预期下次运行时间</span
+      <el-option v-if="allowManual" label="仅手动运行" value="" />
+      <el-option
+        v-for="preset in presets"
+        :key="preset.value"
+        :label="preset.label"
+        :value="preset.value"
+      />
+      <el-option label="自定义 Cron" value="custom" />
+    </el-select>
+    <el-input
+      v-if="customEditor"
+      v-model="internalValue"
+      aria-label="Cron 表达式"
+      placeholder="分 时 日 月 周"
+      class="font-mono"
+      clearable
+      @input="handleInput"
+    />
+    <p
+      class="text-xs leading-5"
+      :class="
+        parseResult.valid
+          ? 'text-secondary'
+          : 'text-rose-600 dark:text-rose-400'
+      "
+    >
+      {{ parseResult.description }}
+    </p>
+    <div
+      v-if="parseResult.nextRuns.length"
+      class="text-xs leading-6 text-muted"
+    >
+      <span>接下来 · {{ timezone }}</span>
+      <div class="flex flex-wrap gap-x-4">
+        <span
+          v-for="time in parseResult.nextRuns"
+          :key="time"
+          class="tabular-nums"
+          >{{ time }}</span
         >
-        <div class="flex flex-wrap gap-1">
-          <div
-            v-for="(time, idx) in parseResult.nextRuns"
-            :key="idx"
-            class="text-[10px] font-mono py-0.5 px-1.5 rounded bg-white dark:bg-gray-800 border border-base whitespace-nowrap"
-          >
-            {{ time }}
-          </div>
-        </div>
       </div>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
+import { useNow } from "@vueuse/core";
+import { useSystemSettings } from "@/composables/useSystemSettings";
 import { ref, watch, computed } from "vue";
 import cronstrue from "cronstrue/i18n";
 import { CronExpressionParser } from "cron-parser";
 
 type CronInputProps = {
   modelValue?: string;
+  allowManual?: boolean;
 };
 
 type CronParseResult = {
@@ -101,6 +71,7 @@ type CronParseResult = {
 
 const props = withDefaults(defineProps<CronInputProps>(), {
   modelValue: "",
+  allowManual: true,
 });
 
 const emit = defineEmits<{
@@ -110,6 +81,8 @@ const emit = defineEmits<{
 }>();
 
 const internalValue = ref(props.modelValue);
+const { timezone } = useSystemSettings();
+const now = useNow({ interval: 30_000 });
 
 const presets = [
   { label: "每分钟", value: "* * * * *" },
@@ -120,10 +93,29 @@ const presets = [
   { label: "工作日 9:00", value: "0 9 * * 1-5" },
 ] as const;
 
+const customEditor = ref(
+  !!props.modelValue &&
+    !presets.some((preset) => preset.value === props.modelValue),
+);
+const selectedPreset = computed(() =>
+  customEditor.value
+    ? "custom"
+    : internalValue.value || (props.allowManual ? "" : undefined),
+);
+const selectPreset = (value: string) => {
+  customEditor.value = value === "custom";
+  if (!customEditor.value) {
+    internalValue.value = value;
+    handleInput(value);
+  }
+};
+
 watch(
   () => props.modelValue,
   (newVal) => {
     internalValue.value = newVal;
+    if (newVal && !presets.some((preset) => preset.value === newVal))
+      customEditor.value = true;
   },
 );
 
@@ -131,16 +123,16 @@ const handleInput = (val: string) => {
   emit("update:modelValue", val);
 };
 
-const applyPreset = (val: unknown) => {
-  if (typeof val !== "string") return;
-  internalValue.value = val;
-  handleInput(val);
-};
-
-// 统一解析逻辑：一个 Computed 搞定所有，确保一致性
 const parseResult = computed<CronParseResult>(() => {
   const val = internalValue.value?.trim();
-  if (!val) return { valid: true, description: "手动执行", nextRuns: [] };
+  if (!val)
+    return {
+      valid: true,
+      description: props.allowManual
+        ? "手动执行"
+        : "选择执行时间，或使用自定义 Cron。",
+      nextRuns: [],
+    };
 
   let description = "";
   let nextRuns: string[] = [];
@@ -163,24 +155,30 @@ const parseResult = computed<CronParseResult>(() => {
 
   // 2. 尝试获取下次运行时间
   try {
-    const interval = CronExpressionParser.parse(val);
+    const interval = CronExpressionParser.parse(val, {
+      tz: timezone.value,
+      currentDate: now.value,
+    });
     for (let i = 0; i < 3; i++) {
       const date = interval.next().toDate();
       nextRuns.push(
         date.toLocaleString("zh-CN", {
+          timeZone: timezone.value,
           month: "2-digit",
           day: "2-digit",
           hour: "2-digit",
           minute: "2-digit",
+          second: val.split(/\s+/).length === 6 ? "2-digit" : undefined,
           hour12: false,
         }),
       );
     }
-  } catch (error: unknown) {
-    // 如果 parser 报错但 cronstrue 成功了，说明是 parser 的 picky 导致的
-    // 这种情况我们依然标记为有效，只是不显示下次运行时间，或者显示 parser 的报错作为说明
-    console.warn("Cron parser failed while translator succeeded:", error);
-    // 如果翻译成功了，我们就倾向于认为它是有效的，只是 parser 可能不支持某些特殊语法
+  } catch {
+    return {
+      valid: false,
+      description: "无法计算执行时间，请检查 Cron 表达式",
+      nextRuns: [],
+    };
   }
 
   return { valid, description, nextRuns };

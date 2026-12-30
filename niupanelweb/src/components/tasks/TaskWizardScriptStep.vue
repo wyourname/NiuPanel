@@ -1,23 +1,22 @@
 <template>
   <div class="flex flex-col">
-    <div class="mb-4 flex gap-1 rounded-md border border-light bg-soft p-1">
+    <div
+      class="task-script-source-tabs segmented-tabs mb-4 grid w-full"
+    >
       <button
-        v-for="mode in scriptSourceModes"
+        v-for="mode in availableSourceModes"
         :key="mode"
         :aria-pressed="scriptSourceMode === mode"
         type="button"
-        class="flex min-h-11 flex-1 cursor-pointer items-center justify-center gap-2 rounded py-2 text-xs font-bold transition-colors duration-200"
-        :class="
-          scriptSourceMode === mode
-            ? 'bg-card text-primary shadow-sm'
-            : 'text-muted hover:text-default hover:bg-hover'
-        "
+        class="segmented-tabs__item min-h-9 cursor-pointer"
+        :class="{ 'is-active': scriptSourceMode === mode }"
         @click="emit('update:scriptSourceMode', mode)"
       >
         <div
-          class="text-base"
+          class="text-sm"
           :class="[
             { 'i-ep-upload-filled': mode === 'upload' },
+            { 'i-ep-link': mode === 'url' },
             { 'i-ep-folder': mode === 'file' },
             { 'i-ep-edit': mode === 'command' },
           ]"
@@ -27,7 +26,38 @@
     </div>
 
     <div class="space-y-4">
-      <div v-if="scriptSourceMode === 'command'">
+      <div v-if="scriptSourceMode === 'url'" class="space-y-3">
+        <label :for="`${sourceId}-url`" class="label-xs block">脚本 URL</label>
+        <el-input
+          :id="`${sourceId}-url`"
+          :model-value="scriptUrl"
+          type="url"
+          inputmode="url"
+          autocomplete="off"
+          :spellcheck="false"
+          :aria-invalid="!!urlError"
+          :aria-describedby="`${sourceId}-url-help${urlError ? ` ${sourceId}-url-error` : ''}`"
+          placeholder="https://example.com/script.py"
+          class="modern-input"
+          @update:model-value="emit('update:scriptUrl', String($event))"
+        />
+        <p
+          :id="`${sourceId}-url-help`"
+          class="text-xs leading-relaxed text-muted"
+        >
+          使用 HTTP / HTTPS 脚本直链，支持 .py、.js、.ts、.sh，最大
+          <span class="whitespace-nowrap">10 MB</span>。
+        </p>
+        <p
+          v-if="urlError"
+          :id="`${sourceId}-url-error`"
+          class="composer-source-error danger-subtle rounded-md p-3 text-xs leading-relaxed"
+          role="alert"
+        >
+          {{ urlError }}
+        </p>
+      </div>
+      <div v-else-if="scriptSourceMode === 'command'">
         <span class="label-xs mb-2 block">执行命令</span>
         <el-input
           :model-value="command"
@@ -44,7 +74,9 @@
         v-else-if="scriptSourceMode === 'file'"
         class="flex flex-col overflow-hidden rounded-md border border-light bg-card"
       >
-        <div class="px-3 py-1 bg-soft border-b border-light flex items-center gap-3">
+        <div
+          class="px-3 py-1 bg-soft border-b border-light flex items-center gap-3"
+        >
           <div class="i-ep-search text-muted shrink-0 text-sm"></div>
 
           <div
@@ -89,13 +121,19 @@
             >
               {{ part }}
             </span>
-            <span v-else class="font-bold text-default whitespace-nowrap truncate">
+            <span
+              v-else
+              class="font-bold text-default whitespace-nowrap truncate"
+            >
               {{ part }}
             </span>
           </template>
         </div>
 
-        <div class="overflow-y-auto p-2 custom-scrollbar" v-loading="browserLoading">
+        <div
+          class="task-script-file-list overflow-y-auto p-2 custom-scrollbar"
+          v-loading="browserLoading"
+        >
           <div
             v-if="currentPath"
             class="mb-1 flex cursor-pointer items-center gap-3 rounded-md px-3 py-2.5 text-muted transition-colors hover:bg-hover hover:text-default"
@@ -145,7 +183,7 @@
                   v-if="searchQuery && item.path.includes('/')"
                   class="opacity-40 font-normal"
                 >
-                  {{ item.path.substring(0, item.path.lastIndexOf('/')) }}/
+                  {{ item.path.substring(0, item.path.lastIndexOf("/")) }}/
                 </span>
                 <span>{{ item.name }}</span>
               </div>
@@ -159,40 +197,38 @@
       </div>
 
       <div v-else class="space-y-4">
-        <span class="label-xs mb-2 block">本地文件上传</span>
         <el-upload
           drag
           action=""
           :auto-upload="false"
           :on-change="handleUploadChange"
           :show-file-list="false"
-          class="w-full [&_.el-upload-dragger]:!rounded-md [&_.el-upload-dragger]:!border [&_.el-upload-dragger]:!border-dashed [&_.el-upload-dragger]:!border-light [&_.el-upload-dragger]:!bg-card [&_.el-upload-dragger]:transition-colors"
+          class="w-full [&_.el-upload-dragger]:!rounded-lg [&_.el-upload-dragger]:!border [&_.el-upload-dragger]:!border-dashed [&_.el-upload-dragger]:!border-base [&_.el-upload-dragger]:!bg-card [&_.el-upload-dragger]:transition-colors"
         >
-          <div class="flex flex-col items-center py-8 md:py-10">
-            <div class="accent-subtle mb-3 h-12 w-12 rounded-md flex-center">
-              <div class="i-ep-upload-filled text-2xl"></div>
+          <div class="flex flex-col items-center py-7 md:py-9">
+            <div class="accent-subtle mb-3 h-11 w-11 rounded-lg flex-center">
+              <div class="i-ep-upload-filled text-xl"></div>
             </div>
-            <div class="text-sm font-bold text-default mb-1">点击或拖拽文件上传</div>
-            <div class="text-[11px] text-muted">支持 .js、.py、.sh 等脚本文件</div>
+            <div class="text-sm font-semibold text-default mb-1">
+              点击或拖拽脚本上传
+            </div>
+            <div class="text-xs text-muted">
+              .py · .js · .ts · .sh
+            </div>
           </div>
         </el-upload>
 
         <div
           v-if="uploadedFile"
-          class="mt-3 flex items-center justify-between rounded-md border border-primary/20 bg-primary/5 p-3"
+          class="mt-3 flex items-center justify-between rounded-lg border border-light bg-card p-3"
         >
           <div class="flex items-center gap-3 overflow-hidden">
-            <div
-              class="accent-subtle h-9 w-9 rounded-md flex-center"
-            >
-              <div class="text-xl i-ep-document"></div>
+            <div class="accent-subtle h-9 w-9 shrink-0 rounded-md flex-center">
+              <div class="text-lg i-ep-document"></div>
             </div>
-            <div class="flex flex-col overflow-hidden">
-              <span class="truncate text-sm font-bold text-default">
-                {{ uploadedFile.name }}
-              </span>
-              <span class="text-[10px] font-medium text-muted">已准备就绪</span>
-            </div>
+            <span class="truncate font-mono text-xs font-medium text-default">
+              {{ uploadedFile.name }}
+            </span>
           </div>
           <button
             type="button"
@@ -210,25 +246,29 @@
 </template>
 
 <script setup lang="ts">
+import { computed, useId } from "vue";
 import type { UploadFile } from "element-plus";
-import type {
-  TaskWizardBrowserItem,
-} from "../../composables/useTaskWizardFileBrowser";
+import type { TaskWizardBrowserItem } from "../../composables/useTaskWizardFileBrowser";
 import type { TaskWizardScriptSourceMode } from "../../composables/taskWizardHelpers";
 
 const scriptSourceModes: TaskWizardScriptSourceMode[] = [
   "upload",
+  "url",
   "file",
   "command",
 ];
 
 const scriptSourceModeLabels: Record<TaskWizardScriptSourceMode, string> = {
   upload: "上传脚本",
-  file: "文件浏览器",
-  command: "手写命令",
+  url: "URL 导入",
+  file: "选择文件",
+  command: "输入命令",
 };
 
-defineProps<{
+const props = defineProps<{
+  allowUrl: boolean;
+  scriptUrl: string;
+  urlError: string;
   browserItems: TaskWizardBrowserItem[];
   browserLoading: boolean;
   command: string;
@@ -240,6 +280,11 @@ defineProps<{
   uploadedFile: File | null;
 }>();
 
+const sourceId = useId();
+const availableSourceModes = computed(() =>
+  scriptSourceModes.filter((mode) => props.allowUrl || mode !== "url"),
+);
+
 const emit = defineEmits<{
   (event: "browser-item-click", item: TaskWizardBrowserItem): void;
   (event: "clear-uploaded-file"): void;
@@ -247,6 +292,7 @@ const emit = defineEmits<{
   (event: "navigate-up"): void;
   (event: "script-upload", file: UploadFile): void;
   (event: "update:command", value: string): void;
+  (event: "update:scriptUrl", value: string): void;
   (event: "update:path", value: string): void;
   (event: "update:scriptSourceMode", value: TaskWizardScriptSourceMode): void;
   (event: "update:searchQuery", value: string): void;
@@ -258,5 +304,19 @@ const handleUploadChange = (file: UploadFile) => {
 </script>
 
 <style scoped>
-/* Scoped styles removed in favor of UnoCSS utility classes */
+.task-script-source-tabs {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.task-script-source-tabs:has(> :nth-child(4)) {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+@container (max-width: 480px) {
+  .task-script-source-tabs:has(> :nth-child(4)) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.task-script-file-list {
+  max-height: 320px;
+}
 </style>

@@ -1,11 +1,15 @@
 <template>
   <section class="mx-auto max-w-3xl">
     <header class="flex items-start gap-4 border-b border-light pb-5">
-      <div class="h-12 w-12 shrink-0 rounded-lg bg-primary text-[20px] font-bold text-white flex-center">
+      <div
+        class="h-12 w-12 shrink-0 rounded-lg primary-fill text-[20px] font-bold flex-center"
+      >
         N
       </div>
       <div class="min-w-0">
-        <h1 class="m-0 text-[20px] font-bold leading-7 text-default">NiuPanel</h1>
+        <h1 class="m-0 text-[20px] font-bold leading-7 text-default">
+          NiuPanel
+        </h1>
         <p class="mt-1 text-[12px] leading-5 text-secondary">
           轻量、可扩展的任务与服务管理面板
         </p>
@@ -30,7 +34,8 @@
         <div>
           <h2 class="m-0 text-[14px] font-bold text-default">更新通道</h2>
           <p class="mt-1 text-[11px] text-muted">
-            切换后仅改变更新检查来源，不会自动安装。预览通道可发现 prerelease 版本。
+            切换后仅改变更新检查来源，不会自动安装。预览通道可发现 prerelease
+            版本。
           </p>
         </div>
         <span

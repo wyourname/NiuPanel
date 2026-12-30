@@ -1,14 +1,15 @@
 <template>
-  <div
-    class="variable-card flex items-center gap-4 px-4 py-3 bg-card active:bg-soft transition-colors border-b border-light/50"
-    :class="[
-      selected ? 'bg-soft ring-1 ring-primary/25' : '',
-      dragOver ? 'ring-2 ring-primary/20 ring-inset' : '',
-      row.enabled ? '' : 'opacity-70',
-      touchDragging ? 'scale-[0.99] bg-soft' : '',
-    ]"
-    :draggable="!searchQuery"
+  <article
+    class="variable-card"
+    :class="{
+      'is-selected': selected,
+      'is-disabled': !row.enabled,
+      'is-drag-over': dragOver,
+      'is-dragging': touchDragging,
+    }"
+    :data-variable-id="row.id"
     :data-index="index"
+    :draggable="!searchQuery"
     @click="emit('card-click', row)"
     @dragstart="emit('drag-start', index)"
     @dragover.prevent="emit('drag-over', index)"
@@ -17,123 +18,116 @@
     @touchstart="emit('touch-start', $event, index)"
     @touchmove="emit('touch-move', $event)"
     @touchend="emit('touch-end')"
+    @touchcancel="emit('touch-end')"
   >
-    <button
-      v-if="!searchQuery"
-      type="button"
-      class="hidden h-7 w-7 shrink-0 cursor-grab items-center justify-center rounded-md text-muted transition-colors hover:bg-base hover:text-default active:cursor-grabbing md:flex"
-      title="拖拽排序"
-      @click.stop
-    >
-      <div class="i-ep-rank text-xs"></div>
-    </button>
-    <span v-else class="hidden h-7 w-7 md:block"></span>
-
-    <el-checkbox
-      :model-value="selected"
-      class="!mr-0"
-      size="small"
-      @change="emit('selection-change', row)"
-      @click.stop
-    />
-
-    <div class="w-1.5 h-1.5 rounded-full shrink-0 md:hidden" :class="row.enabled ? 'bg-emerald-500' : 'bg-muted'"></div>
-
-    <div class="flex-1 min-w-0 flex flex-col justify-center">
-      <div class="flex items-center gap-2">
-        <span class="font-mono text-[14px] font-bold text-default truncate">{{ row.key }}</span>
+    <div class="variable-mobile-row">
+      <button
+        type="button"
+        class="collection-icon-button variable-mobile-select"
+        :class="{ 'is-selected': selected }"
+        :aria-label="`${selected ? '取消选择' : '选择'}变量 ${row.key}`"
+        :aria-pressed="selected"
+        @click.stop="emit('selection-change', row)"
+        @touchstart.stop
+        @touchmove.stop
+        @touchend.stop
+      >
+        <span :class="selected ? 'i-ep-check' : 'i-ep-key'" />
+      </button>
+      <button
+        type="button"
+        class="variable-mobile-identity"
+        :aria-label="`编辑变量 ${row.key}`"
+        @click.stop="emit('card-click', row)"
+      >
+        <strong>{{ row.key }}</strong>
+        <span v-if="row.remarks" class="variable-mobile-remark">{{
+          row.remarks
+        }}</span>
         <span
-          v-if="row.scope === 'Script'"
-          class="hidden max-w-[180px] shrink-0 items-center gap-1 rounded-md bg-soft px-1.5 py-0.5 text-[10px] font-semibold text-primary md:inline-flex"
+          v-if="!row.enabled || row.scope !== 'Global'"
+          class="variable-mobile-binding"
+          ><span v-if="!row.enabled" class="variable-disabled">已停用</span
+          ><span v-if="!row.enabled && row.scope !== 'Global'"> · </span
+          ><span v-if="row.scope !== 'Global'">{{ taskNames }}</span></span
         >
-          <div class="i-ep-link text-[10px]"></div>
-          <span class="truncate">{{ taskNames }}</span>
-        </span>
-      </div>
-      <div class="mt-0.5 flex items-center gap-1.5 truncate text-[11px] text-muted">
-        <span class="font-mono">#{{ row.id }}</span>
-        <span>·</span>
-        <span>{{ row.remarks || (valueVisible ? (row.value ?? "").substring(0, 20) : "••••••••••••••••") }}</span>
-      </div>
-    </div>
-
-    <div class="hidden min-w-0 items-center gap-1.5 md:flex shrink-0 w-1/3">
+      </button>
       <button
         type="button"
-        class="flex min-w-0 flex-1 items-center gap-1.5 rounded-md border border-light bg-base/60 px-2.5 py-1.5 text-left transition-colors hover:bg-base"
-        title="显示或隐藏变量值"
+        class="collection-icon-button"
+        :aria-label="`${valueVisible ? '隐藏' : '显示'}变量值 ${row.key}`"
         :disabled="valueLoading"
         @click.stop="emit('toggle-value', row.id)"
+        @touchstart.stop
+        @touchend.stop
       >
-        <div class="i-ep-lock shrink-0 text-[11px] text-primary/45"></div>
-        <span class="min-w-0 truncate font-mono text-[11px] text-default opacity-80">
-          {{ valueVisible ? row.value ?? "" : "••••••••••••••••" }}
-        </span>
+        <span
+          :class="
+            valueLoading
+              ? 'i-ep-loading animate-spin'
+              : valueVisible
+                ? 'i-ep-hide'
+                : 'i-ep-view'
+          "
+        />
       </button>
-      <button
+      <el-dropdown trigger="click" @command="handleCommand"
+        ><button
+          type="button"
+          class="collection-icon-button"
+          :aria-label="`更多操作 ${row.key}`"
+          @click.stop
+          @touchstart.stop
+          @touchend.stop
+        >
+          <span class="i-ep-more-filled" /></button
+        ><template #dropdown
+          ><el-dropdown-menu class="modern-dropdown">
+            <el-dropdown-item command="edit"
+              ><span class="i-ep-edit mr-2" />编辑变量</el-dropdown-item
+            >
+            <el-dropdown-item command="copy" :disabled="valueLoading"
+              ><span
+                class="i-ep-copy-document mr-2"
+              />复制变量值</el-dropdown-item
+            >
+            <el-dropdown-item command="toggle"
+              ><span
+                :class="row.enabled ? 'i-ep-close' : 'i-ep-check'"
+                class="mr-2"
+              />{{ row.enabled ? "停用变量" : "启用变量" }}</el-dropdown-item
+            >
+            <el-dropdown-item command="delete" divided
+              ><span class="i-ep-delete mr-2" />删除变量</el-dropdown-item
+            >
+          </el-dropdown-menu></template
+        ></el-dropdown
+      >
+    </div>
+    <div
+      v-if="valueVisible"
+      class="variable-mobile-value"
+      @click.stop
+      @touchstart.stop
+      @touchend.stop
+    >
+      <code>{{ row.value ?? "" }}</code
+      ><button
         type="button"
-        class="h-7 w-7 shrink-0 rounded-md text-muted flex-center transition-colors hover:bg-base hover:text-default"
-        :title="valueVisible ? '隐藏变量值' : '显示变量值'"
-        :aria-label="valueVisible ? '隐藏变量值' : '显示变量值'"
+        class="collection-icon-button"
+        :aria-label="`复制变量值 ${row.key}`"
         :disabled="valueLoading"
-        @click.stop="emit('toggle-value', row.id)"
+        @click="emit('copy-value', row.id)"
       >
-        <div
-          :class="valueLoading ? 'i-ep-loading animate-spin' : valueVisible ? 'i-ep-view' : 'i-ep-hide'"
-          class="text-xs"
-        ></div>
-      </button>
-      <button
-        type="button"
-        class="h-7 w-7 shrink-0 rounded-md text-muted flex-center transition-colors hover:bg-base hover:text-default"
-        title="复制变量值"
-        aria-label="复制变量值"
-        :disabled="valueLoading"
-        @click.stop="emit('copy-value', row.id)"
-      >
-        <div class="i-ep-copy-document text-xs"></div>
+        <span class="i-ep-copy-document" />
       </button>
     </div>
-
-    <div class="flex items-center gap-2 shrink-0 md:hidden">
-      <span class="text-[11px] font-bold text-primary">{{ row.scope === 'Global' ? '全局' : '脚本' }}</span>
-      <div class="i-ep-arrow-right text-muted opacity-30 text-xs"></div>
-    </div>
-
-    <div class="hidden shrink-0 items-center justify-end gap-1 md:flex">
-      <el-switch
-        :model-value="row.enabled"
-        size="small"
-        class="scale-90 shrink-0"
-        @change="emit('status-change', row, $event)"
-        @click.stop
-      />
-      <button
-        type="button"
-        class="h-7 w-7 rounded-md text-primary flex-center transition-colors hover:bg-soft"
-        title="编辑变量"
-        aria-label="编辑变量"
-        @click.stop="emit('edit', row)"
-      >
-        <div class="i-ep-edit text-xs"></div>
-      </button>
-      <button
-        type="button"
-        class="h-7 w-7 rounded-md text-rose-500 flex-center transition-colors hover:bg-rose-500/10"
-        title="删除变量"
-        aria-label="删除变量"
-        @click.stop="emit('delete', row)"
-      >
-        <div class="i-ep-delete text-xs"></div>
-      </button>
-    </div>
-  </div>
+  </article>
 </template>
-
 <script setup lang="ts">
 import type { VariablePageRow } from "../../composables/useVariablePageData";
 
-defineProps<{
+const props = defineProps<{
   row: VariablePageRow;
   index: number;
   selected: boolean;
@@ -161,4 +155,87 @@ const emit = defineEmits<{
   (event: "touch-move", touchEvent: TouchEvent): void;
   (event: "touch-start", touchEvent: TouchEvent, index: number): void;
 }>();
+const handleCommand = (command: unknown) => {
+  if (command === "edit") emit("edit", props.row);
+  else if (command === "delete") emit("delete", props.row);
+  else if (command === "copy") emit("copy-value", props.row.id);
+  else if (command === "toggle")
+    emit("status-change", props.row, !props.row.enabled);
+};
 </script>
+<style scoped>
+.variable-card {
+  border-bottom: 1px solid var(--border-light);
+  background: var(--bg-card);
+  transition: background-color 0.16s ease;
+}
+.variable-card.is-selected,
+.variable-card.is-dragging {
+  background: var(--bg-soft);
+}
+.variable-card.is-disabled .variable-mobile-identity {
+  opacity: 0.6;
+}
+.variable-card.is-drag-over {
+  outline: 1px solid var(--el-color-primary);
+  outline-offset: -1px;
+}
+.variable-mobile-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 80px;
+  padding: 8px 8px;
+}
+.variable-mobile-select {
+  color: var(--el-color-primary);
+}
+.variable-mobile-select.is-selected {
+  background: var(--accent-subtle-bg);
+}
+.variable-mobile-identity {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+  gap: 4px;
+  padding-block: 4px;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+.variable-mobile-identity strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-default);
+  font: 600 13px var(--font-mono);
+}
+.variable-mobile-remark,
+.variable-mobile-binding {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-secondary);
+  font-size: 12px;
+  line-height: 1.4;
+}
+.variable-disabled {
+  color: var(--danger-subtle-text);
+}
+.variable-mobile-value {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-inline: 60px 12px;
+  padding: 0 0 8px;
+}
+.variable-mobile-value code {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: var(--text-default);
+  font: 12px/1.6 var(--font-mono);
+}
+</style>

@@ -35,7 +35,7 @@ if (!versionModule.includes("FRONTEND_VERSION = __APP_VERSION__")) {
 
 const globalCss = read("src/assets/styles/index.css");
 for (const token of [
-  "--font-size-xs: 11px",
+  "--font-size-xs: 12px",
   "--font-size-sm: 12px",
   "--font-size-body: 14px",
   "--font-size-title: 16px",
@@ -44,7 +44,7 @@ for (const token of [
   "--control-sm: 32px",
   "--control-md: 36px",
   "--control-lg: 40px",
-  "--mobile-dock-clearance:",
+  "--mobile-navigation-height:",
   "--brand-primary-rgb:",
   "--radius-sm: 6px",
   "--radius-md: 8px",
@@ -61,11 +61,11 @@ for (const token of [
 const guardedFiles = [
   "src/assets/styles/index.css",
   "uno.config.ts",
-  "src/components/workspace/DesktopWorkspaceHome.vue",
+  "src/views/modules/overview/index.vue",
   "src/components/workspace/WorkspaceAppFrame.vue",
   "src/components/workspace/WorkspaceWindow.vue",
-  "src/layout/components/TheSidebar.vue",
-  "src/layout/components/DesktopStatusBar.vue",
+  "src/layout/components/AppNavigation.vue",
+  "src/layout/components/AppHeader.vue",
   "src/components/tasks/TaskDesktopNavigatorHeader.vue",
   "src/components/tasks/TaskDetailHeader.vue",
   "src/components/tasks/TaskInfoPanel.vue",
@@ -102,9 +102,9 @@ if (/transition-all|active:scale|hover:-translate/.test(shortcuts)) {
   fail("shared shortcuts must not use layout-shifting interaction effects");
 }
 
-const pluginThemes = read("src/stores/pluginThemes.ts");
-if (!pluginThemes.includes('"--brand-primary-rgb": rgbChannels(primary)')) {
-  fail("plugin themes must update the RGB primary token used by opacity modifiers");
+const palette = read("src/theme/palette.ts");
+if (!palette.includes('"--brand-primary-rgb": channels(readable).join(" ")')) {
+  fail("theme colors must update the RGB primary token used by opacity modifiers");
 }
 
 const bulkActionBar = read("src/components/common/BulkActionBar.vue");
@@ -150,9 +150,7 @@ const taskCardItem = read("src/components/tasks/TaskCardItem.vue");
 if (!taskCardContent.includes("下次 {{ nextRunText }}")) {
   fail("mobile task rows must display the next scheduled run");
 }
-if (!taskCardContent.includes("v-if=\"task.status !== 'Failed'\"")) {
-  fail("mobile failed status must be moved out of the task title row");
-}
+
 if (
   !taskCardContent.includes('(event: "logs"): void;') ||
   !taskCardContent.includes('emit("logs");') ||
@@ -186,17 +184,13 @@ for (const file of [
 ]) {
   const source = read(file);
   if (/\bpb-(?:20|24)\b/.test(source)) {
-    fail(`${file} must use mobile-dock-safe instead of a hard-coded Dock offset`);
+    fail(`${file} must use mobile-navigation-safe instead of a hard-coded Dock offset`);
   }
 }
 
-if (read("src/views/modules/more/index.vue").includes('name: "share"')) {
-  fail("the More page must not duplicate the mobile Dock share entry");
-}
-
 const taskMobileList = read("src/components/tasks/TaskMobileListPane.vue");
-if (taskMobileList.includes("@click=\"emit('create')\"")) {
-  fail("mobile Tasks must use one create entry instead of duplicating the floating action button");
+if (!taskMobileList.includes("emit('create')") || !taskMobileList.includes("任务操作")) {
+  fail("mobile Tasks must expose direct creation and a separate secondary menu");
 }
 
 for (const file of guardedFiles) {
@@ -204,6 +198,29 @@ for (const file of guardedFiles) {
   if (/bg-primary\/(?:5|10|15|20)\s+text-primary/.test(source)) {
     fail(`${file} uses an unsafe primary-on-primary state; use accent-subtle`);
   }
+}
+
+const taskNavigator = read("src/components/tasks/TaskDesktopNavigator.vue");
+const taskHeading = read("src/components/tasks/TaskDesktopNavigatorHeader.vue");
+if (
+  !/<TaskDesktopNavigatorHeader[\s\S]*?<template #filters>[\s\S]*?<TaskDesktopStatusFilterBar[\s\S]*?<\/TaskDesktopNavigatorHeader>/.test(taskNavigator) ||
+  !taskHeading.includes('<slot name="filters"')
+) {
+  fail("task status filters must be hosted in the search/create toolbar, not a separate default row");
+}
+for (const file of [
+  "src/components/variables/VariablePageToolbar.vue",
+  "src/views/modules/file/components/FileToolbar.vue",
+]) {
+  const source = read(file);
+  const toolbar = source.match(/<header\b[\s\S]*?<\/header>/)?.[0] || "";
+  if (!toolbar.includes("collection-toolbar--unified") || !toolbar.includes("collection-filter-bar")) {
+    fail(`${file} must keep context/filters with search and primary actions in the unified toolbar`);
+  }
+}
+const collectionCss = read("src/assets/styles/collections.css");
+if (!collectionCss.includes("@container collection") || !collectionCss.includes("order: 3")) {
+  fail("unified toolbars must move context/filters below the actions when their container becomes narrow");
 }
 
 console.log(`UI design system verified. Web version: ${packageJson.version}`);

@@ -1,6 +1,9 @@
 import {
   computed,
   nextTick,
+  onMounted,
+  onUnmounted,
+  reactive,
   ref,
   watch,
   type ComputedRef,
@@ -44,6 +47,31 @@ export function useTaskScriptWorkspace({
   const editorWordWrap = ref(true);
   const scriptEditorReady = ref(false);
   const originalScriptContent = ref("");
+  const savedDesktopContent = ref("");
+  const loadedScriptTaskId = ref<number | null>(null);
+  const drafts = reactive(
+    new Map<number, { content: string; saved: string }>(),
+  );
+  const rememberDraft = () => {
+    if (loadedScriptTaskId.value !== null)
+      drafts.set(loadedScriptTaskId.value, {
+        content: scriptContent.value,
+        saved: savedDesktopContent.value,
+      });
+  };
+  const beforeUnload = (event: BeforeUnloadEvent) => {
+    if (
+      scriptContent.value !== savedDesktopContent.value ||
+      [...drafts].some(
+        ([id, draft]) =>
+          id !== loadedScriptTaskId.value && draft.content !== draft.saved,
+      ) ||
+      isScriptModified.value
+    )
+      event.preventDefault();
+  };
+  onMounted(() => window.addEventListener("beforeunload", beforeUnload));
+  onUnmounted(() => window.removeEventListener("beforeunload", beforeUnload));
 
   const {
     dialogEditorLanguage,
@@ -59,7 +87,7 @@ export function useTaskScriptWorkspace({
 
   const isScriptModified = computed(
     () =>
-      originalScriptContent.value !== "" &&
+      scriptEditorVisible.value &&
       originalScriptContent.value !== scriptEditorContent.value,
   );
 
@@ -86,7 +114,7 @@ export function useTaskScriptWorkspace({
         });
         await saveMobileScript();
       } catch (action) {
-        if (action === "close") return;
+        if (action !== "cancel") return;
       }
     }
     scriptEditorVisible.value = false;
@@ -120,26 +148,60 @@ export function useTaskScriptWorkspace({
     scriptEditorInstance.value = editor;
   };
 
+  let loadVersion = 0;
   const loadScriptContent = async () => {
-    if (!currentTask.value) return;
-    scriptLoading.value = true;
-    isFileMode.value = isTaskScriptFileMode(currentTask.value);
-    try {
-      scriptContent.value = await readTaskScriptContent(currentTask.value);
-    } catch {
-      scriptContent.value = "";
-    } finally {
+    const version = ++loadVersion;
+    const task = currentTask.value;
+    if (!task) return;
+    rememberDraft();
+    isFileMode.value = isTaskScriptFileMode(task);
+    const cached = drafts.get(task.id);
+    if (cached) {
       scriptLoading.value = false;
+      loadedScriptTaskId.value = task.id;
+      scriptContent.value = cached.content;
+      savedDesktopContent.value = cached.saved;
+      return;
+    }
+    scriptLoading.value = true;
+    try {
+      const content = await readTaskScriptContent(task);
+      drafts.set(task.id, { content, saved: content });
+      if (version !== loadVersion || currentTask.value?.id !== task.id) return;
+      loadedScriptTaskId.value = task.id;
+      scriptContent.value = content;
+      savedDesktopContent.value = content;
+    } catch {
+      if (version !== loadVersion) return;
+      loadedScriptTaskId.value = null;
+      scriptContent.value = "";
+      savedDesktopContent.value = "";
+    } finally {
+      if (version === loadVersion) scriptLoading.value = false;
     }
   };
 
   const saveScriptContent = async () => {
-    if (!currentTask.value) return;
+    const task = currentTask.value;
+    if (!task || loadedScriptTaskId.value !== task.id) return;
+    const source = scriptContent.value;
+    const content = source.replace(/\r\n/g, "\n");
+    const fileMode = isTaskScriptFileMode(task);
     scriptSaving.value = true;
     try {
-      const content = scriptContent.value.replace(/\r\n/g, "\n");
-      await writeTaskScriptContent(currentTask.value, content, isFileMode.value);
-      ElMessage.success("Saved");
+      await writeTaskScriptContent(task, content, fileMode);
+      drafts.set(task.id, {
+        content:
+          loadedScriptTaskId.value === task.id
+            ? scriptContent.value
+            : (drafts.get(task.id)?.content ?? content),
+        saved: content,
+      });
+      if (loadedScriptTaskId.value === task.id) {
+        if (scriptContent.value === source) scriptContent.value = content;
+        savedDesktopContent.value = content;
+      }
+      ElMessage.success("保存成功");
     } finally {
       scriptSaving.value = false;
     }

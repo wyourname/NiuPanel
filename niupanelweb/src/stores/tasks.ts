@@ -1,6 +1,5 @@
 import { defineStore } from "pinia";
 import { ref } from "vue";
-import { ElMessage } from "element-plus";
 import * as taskApi from "../api/tasks";
 import type { Task } from "@/types";
 import {
@@ -24,10 +23,12 @@ export const useTaskStore = defineStore("tasks", () => {
   // Current filter state to persist across paginated requests
   const currentQuery = ref("");
   const currentStatus = ref("");
+  let listVersion = 0;
 
   // Actions
   // Initial load or full reset (e.g. Pull-to-refresh)
   const fetchTasks = async (silent = false, q?: string, status?: string) => {
+    const version = ++listVersion;
     if (!silent) loading.value = true;
     page.value = 1;
     noMore.value = false;
@@ -43,20 +44,22 @@ export const useTaskStore = defineStore("tasks", () => {
       const sendPageSize = isFiltered ? undefined : pageSize.value;
 
       const res = await taskApi.getTasks(sendPage, sendPageSize, q, status);
+      if (version !== listVersion) return;
       if (res.data && res.data.items) {
         tasks.value = res.data.items;
         total.value = res.data.total;
         // If we didn't paginate, we have everything
-        if (isFiltered || tasks.value.length >= total.value) noMore.value = true;
+        if (isFiltered || tasks.value.length >= total.value)
+          noMore.value = true;
       } else {
         tasks.value = [];
         total.value = 0;
         noMore.value = true;
       }
     } catch (error) {
-      if (!silent) ElMessage.error("加载任务失败");
+      if (version === listVersion) console.warn("Task list unavailable", error);
     } finally {
-      loading.value = false;
+      if (version === listVersion) loading.value = false;
     }
   };
 
@@ -64,11 +67,18 @@ export const useTaskStore = defineStore("tasks", () => {
   const loadMoreTasks = async () => {
     if (loading.value || noMore.value) return;
     loading.value = true;
+    const version = listVersion;
 
     try {
       const nextPage = page.value + 1;
-      const res = await taskApi.getTasks(nextPage, pageSize.value, currentQuery.value, currentStatus.value);
+      const res = await taskApi.getTasks(
+        nextPage,
+        pageSize.value,
+        currentQuery.value,
+        currentStatus.value,
+      );
 
+      if (version !== listVersion) return;
       if (res.data && res.data.items && res.data.items.length > 0) {
         tasks.value.push(...res.data.items);
         page.value = nextPage;
@@ -80,17 +90,24 @@ export const useTaskStore = defineStore("tasks", () => {
     } catch (error) {
       // Silent error on load more
     } finally {
-      loading.value = false;
+      if (version === listVersion) loading.value = false;
     }
   };
 
   // Refresh current list without resetting scroll position (e.g. status update)
   const refreshTasks = async (silent = false) => {
+    const version = ++listVersion;
     if (!silent) loading.value = true;
     try {
       const currentCount = Math.max(tasks.value.length, pageSize.value);
-      const res = await taskApi.getTasks(1, currentCount);
+      const res = await taskApi.getTasks(
+        1,
+        currentCount,
+        currentQuery.value || undefined,
+        currentStatus.value || undefined,
+      );
 
+      if (version !== listVersion) return;
       if (res.data && res.data.items) {
         tasks.value = res.data.items;
         total.value = res.data.total;
@@ -98,9 +115,9 @@ export const useTaskStore = defineStore("tasks", () => {
         noMore.value = tasks.value.length >= total.value;
       }
     } catch (e) {
-      if (!silent) ElMessage.error("刷新失败");
+      if (version === listVersion) console.warn("Task refresh failed", e);
     } finally {
-      loading.value = false;
+      if (version === listVersion) loading.value = false;
     }
   };
 
@@ -128,8 +145,8 @@ export const useTaskStore = defineStore("tasks", () => {
   let statusEventSource: EventSource | null = null;
   let statusStreamConsumers = 0;
 
-  const init = async () => {
-    void fetchTasks();
+  const init = async (q?: string, status?: string) => {
+    void fetchTasks(false, q, status);
     statusStreamConsumers += 1;
     startStatusStream();
   };

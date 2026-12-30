@@ -2,7 +2,6 @@
   <TaskMobileListPane
     v-model:search-query="searchQueryValue"
     v-model:status-filter="statusFilterValue"
-    :all-tasks="allTasks"
     :is-all-selected="isAllSelected"
     :loading="loading"
     :no-more="noMore"
@@ -29,13 +28,16 @@
     @load-more="emit('load-more')"
     @logs="emit('logs', $event)"
     @more-actions="emit('more-actions', $event)"
-    @open-create-sheet="createActionSheetVisibleValue = true"
+    @quick-create="emit('quick-create')"
+    @start-selection="emit('start-selection')"
     @pause="emit('pause', $event)"
     @pin="emit('pin', $event)"
     @resume="emit('resume', $event)"
     @run="emit('run', $event)"
     @select-all="emit('select-all')"
-    @selection-change="(task, selected) => emit('selection-change', task, selected)"
+    @selection-change="
+      (task, selected) => emit('selection-change', task, selected)
+    "
     @share="emit('share', $event)"
     @stop="emit('stop', $event)"
     @toggle-enable="(task, enabled) => emit('toggle-enable', task, enabled)"
@@ -47,12 +49,6 @@
     :task="currentActiveTask"
     @command="emit('mobile-action-command', $event)"
   />
-
-  <TaskMobileCreateSheet
-    v-model:visible="createActionSheetVisibleValue"
-    @create="emit('create')"
-    @quick-create="emit('quick-create')"
-  />
 </template>
 
 <script setup lang="ts">
@@ -63,13 +59,10 @@ import type {
   TaskMobileActionCommand,
 } from "../../composables/taskPageTypes";
 import TaskMobileActionSheet from "./TaskMobileActionSheet.vue";
-import TaskMobileCreateSheet from "./TaskMobileCreateSheet.vue";
 import TaskMobileListPane from "./TaskMobileListPane.vue";
 
 const props = defineProps<{
   actionSheetVisible: boolean;
-  allTasks: Task[];
-  createActionSheetVisible: boolean;
   currentActiveTask: Task | null;
   filteredTaskCount: number;
   loading: boolean;
@@ -106,6 +99,7 @@ const emit = defineEmits<{
   (event: "pause", id: number): void;
   (event: "pin", id: number): void;
   (event: "quick-create"): void;
+  (event: "start-selection"): void;
   (event: "resume", id: number): void;
   (event: "run", id: number): void;
   (event: "select-all"): void;
@@ -115,27 +109,21 @@ const emit = defineEmits<{
   (event: "toggle-enable", task: Task, enabled: boolean): void;
   (event: "unpin", id: number): void;
   (event: "update:actionSheetVisible", visible: boolean): void;
-  (event: "update:createActionSheetVisible", visible: boolean): void;
   (event: "update:searchQuery", value: string): void;
   (event: "update:statusFilter", value: string): void;
 }>();
 
-const model = <T,>(
-  get: () => T,
-  update: (value: T) => void,
-) => computed({
-  get,
-  set: update,
-});
+const model = <T,>(get: () => T, update: (value: T) => void) =>
+  computed({
+    get,
+    set: update,
+  });
 
 const actionSheetVisibleValue = model(
   () => props.actionSheetVisible,
   (value) => emit("update:actionSheetVisible", value),
 );
-const createActionSheetVisibleValue = model(
-  () => props.createActionSheetVisible,
-  (value) => emit("update:createActionSheetVisible", value),
-);
+
 const searchQueryValue = model(
   () => props.searchQuery,
   (value) => emit("update:searchQuery", value),

@@ -5,15 +5,18 @@ import type { GitRepo } from "@/api/git";
 
 export function useGitRepos() {
   const loading = ref(false);
+  const loadError = ref("");
   const repos = ref<GitRepo[]>([]);
   const syncingId = ref<number | null>(null);
 
   const loadData = async () => {
     loading.value = true;
+    loadError.value = "";
     try {
       const res = await gitApi.listGitRepos();
       repos.value = res.data;
     } catch {
+      loadError.value = "仓库列表未能加载，请检查连接后重试。";
     } finally {
       loading.value = false;
     }
@@ -38,8 +41,7 @@ export function useGitRepos() {
       await gitApi.deleteGitRepo(row.id);
       ElMessage.success("删除成功");
       await loadData();
-    } catch {
-    }
+    } catch {}
   };
 
   const handleSync = async (row: GitRepo) => {
@@ -68,6 +70,7 @@ export function useGitRepos() {
     handleSync,
     loadData,
     loading,
+    loadError,
     repos,
     syncingId,
   };

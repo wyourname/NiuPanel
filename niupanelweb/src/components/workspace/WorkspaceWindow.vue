@@ -1,11 +1,14 @@
 <template>
   <section
-    class="workspace-window fixed overflow-hidden bg-card transition-[border-color,box-shadow] duration-150"
+    role="dialog"
+    aria-modal="false"
+    :aria-label="window.title"
+    class="workspace-window absolute overflow-hidden bg-card transition-[border-color,box-shadow] duration-150"
     :class="[
       window.maximized ? 'rounded-md' : 'rounded-lg',
       active
         ? 'border border-[var(--accent-subtle-border)] shadow-[0_16px_42px_rgba(15,23,42,0.19)] dark:shadow-[0_18px_46px_rgba(0,0,0,0.44)]'
-        : 'border border-base shadow-[0_8px_24px_rgba(15,23,42,0.10)] opacity-[0.98] dark:shadow-[0_10px_28px_rgba(0,0,0,0.28)]',
+        : 'border border-base shadow-[0_8px_24px_rgba(15,23,42,0.10)] dark:shadow-[0_10px_28px_rgba(0,0,0,0.28)]',
     ]"
     :style="windowStyle"
     @pointerdown="emit('focus')"
@@ -57,15 +60,22 @@
         </el-dropdown>
       </div>
 
-      <div class="pointer-events-none absolute inset-x-24 top-0 flex h-full items-center justify-center gap-2">
-        <div :class="window.icon" class="shrink-0 text-[13px] text-primary"></div>
+      <div
+        class="pointer-events-none absolute inset-x-24 top-0 flex h-full items-center justify-center gap-2"
+      >
+        <div
+          :class="window.icon"
+          class="shrink-0 text-[13px] text-primary"
+        ></div>
         <div class="min-w-0 truncate text-[12px] font-bold text-default">
           {{ window.title }}
         </div>
       </div>
 
       <div class="z-10 ml-auto flex w-[96px] shrink-0 items-center justify-end">
-        <div class="flex items-center gap-0.5 rounded-md border border-light bg-card p-0.5 dark:bg-white/[0.045]">
+        <div
+          class="flex items-center gap-0.5 rounded-md border border-light bg-card p-0.5 dark:bg-white/[0.045]"
+        >
           <button
             type="button"
             class="h-[26px] w-[26px] rounded-sm text-muted flex-center transition-colors hover:bg-soft hover:text-default focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/35 dark:hover:bg-white/10"
@@ -113,27 +123,22 @@
         :class="handle.class"
         @pointerdown.stop="startResize($event, handle.direction)"
       ></div>
-      <div class="pointer-events-none absolute bottom-1 right-1 h-2.5 w-2.5 rounded-br-md border-b border-r border-muted/40"></div>
+      <div
+        class="pointer-events-none absolute bottom-1 right-1 h-2.5 w-2.5 rounded-br-md border-b border-r border-muted/40"
+      ></div>
     </template>
   </section>
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from "vue";
+import type { WorkspaceAreaSize } from "@/workspace/geometry";
+import { computed, onMounted, watch } from "vue";
 import type {
   WorkspaceWindow,
   WorkspaceWindowPlacement,
 } from "@/types/workspace";
 
-type ResizeDirection =
-  | "n"
-  | "s"
-  | "e"
-  | "w"
-  | "ne"
-  | "nw"
-  | "se"
-  | "sw";
+type ResizeDirection = "n" | "s" | "e" | "w" | "ne" | "nw" | "se" | "sw";
 
 type ResizeHandle = {
   direction: ResizeDirection;
@@ -143,6 +148,7 @@ type ResizeHandle = {
 const props = defineProps<{
   active: boolean;
   window: WorkspaceWindow;
+  area: WorkspaceAreaSize;
 }>();
 
 const emit = defineEmits<{
@@ -154,20 +160,15 @@ const emit = defineEmits<{
   (event: "update-bounds", bounds: Partial<WorkspaceWindow["bounds"]>): void;
 }>();
 
-const viewportSize = ref({
-  width: typeof window === "undefined" ? 1440 : window.innerWidth,
-  height: typeof window === "undefined" ? 900 : window.innerHeight,
-});
-
 const windowStyle = computed(() => {
-  const bounds = props.window.maximized
-    ? {
-        x: 12,
-        y: 12,
-        width: Math.max(320, viewportSize.value.width - 24),
-        height: Math.max(240, viewportSize.value.height - 104),
-      }
-    : props.window.bounds;
+  if (props.window.maximized)
+    return {
+      inset: "0",
+      width: "100%",
+      height: "100%",
+      zIndex: props.window.zIndex,
+    };
+  const bounds = props.window.bounds;
 
   return {
     left: `${bounds.x}px`,
@@ -228,25 +229,24 @@ const clamp = (value: number, min: number, max: number) =>
   Math.min(Math.max(value, min), Math.max(min, max));
 
 const fitWindowToViewport = () => {
-  viewportSize.value = {
-    width: window.innerWidth,
-    height: window.innerHeight,
-  };
   if (props.window.maximized) return;
 
-  const availableWidth = Math.max(320, window.innerWidth - viewportPadding * 2);
-  const availableHeight = Math.max(240, window.innerHeight - viewportPadding * 2);
+  const availableWidth = Math.max(320, props.area.width - viewportPadding * 2);
+  const availableHeight = Math.max(
+    240,
+    props.area.height - viewportPadding * 2,
+  );
   const width = Math.min(props.window.bounds.width, availableWidth);
   const height = Math.min(props.window.bounds.height, availableHeight);
   const x = clamp(
     props.window.bounds.x,
     viewportPadding,
-    window.innerWidth - width - viewportPadding,
+    props.area.width - width - viewportPadding,
   );
   const y = clamp(
     props.window.bounds.y,
     viewportPadding,
-    window.innerHeight - height - viewportPadding,
+    props.area.height - height - viewportPadding,
   );
 
   if (
@@ -270,8 +270,9 @@ const startDrag = (event: PointerEvent) => {
   const { x, y } = props.window.bounds;
 
   const move = (moveEvent: PointerEvent) => {
-    const maxX = window.innerWidth - props.window.bounds.width - viewportPadding;
-    const maxY = window.innerHeight - props.window.bounds.height - viewportPadding;
+    const maxX = props.area.width - props.window.bounds.width - viewportPadding;
+    const maxY =
+      props.area.height - props.window.bounds.height - viewportPadding;
 
     emit("update-bounds", {
       x: clamp(x + moveEvent.clientX - startX, viewportPadding, maxX),
@@ -294,15 +295,15 @@ const startResize = (event: PointerEvent, direction: ResizeDirection) => {
   const startX = event.clientX;
   const startY = event.clientY;
   const startBounds = { ...props.window.bounds };
-  const minWidth = Math.min(480, Math.max(320, window.innerWidth - 16));
-  const minHeight = Math.min(360, Math.max(240, window.innerHeight - 16));
+  const minWidth = Math.min(480, Math.max(320, props.area.width - 16));
+  const minHeight = Math.min(360, Math.max(240, props.area.height - 16));
   const maxWidth = Math.max(
     minWidth,
-    window.innerWidth - startBounds.x - viewportPadding,
+    props.area.width - startBounds.x - viewportPadding,
   );
   const maxHeight = Math.max(
     minHeight,
-    window.innerHeight - startBounds.y - viewportPadding,
+    props.area.height - startBounds.y - viewportPadding,
   );
 
   const move = (moveEvent: PointerEvent) => {
@@ -320,21 +321,13 @@ const startResize = (event: PointerEvent, direction: ResizeDirection) => {
 
     if (direction.includes("w")) {
       const right = startBounds.x + startBounds.width;
-      next.x = clamp(
-        startBounds.x + dx,
-        viewportPadding,
-        right - minWidth,
-      );
+      next.x = clamp(startBounds.x + dx, viewportPadding, right - minWidth);
       next.width = right - next.x;
     }
 
     if (direction.includes("n")) {
       const bottom = startBounds.y + startBounds.height;
-      next.y = clamp(
-        startBounds.y + dy,
-        viewportPadding,
-        bottom - minHeight,
-      );
+      next.y = clamp(startBounds.y + dy, viewportPadding, bottom - minHeight);
       next.height = bottom - next.y;
     }
 
@@ -350,18 +343,18 @@ const startResize = (event: PointerEvent, direction: ResizeDirection) => {
   window.addEventListener("pointerup", stop);
 };
 
+watch(() => [props.area.width, props.area.height], fitWindowToViewport);
+
 onMounted(() => {
   fitWindowToViewport();
-  window.addEventListener("resize", fitWindowToViewport);
-});
-
-onBeforeUnmount(() => {
-  window.removeEventListener("resize", fitWindowToViewport);
 });
 </script>
 
 <style scoped>
-.workspace-window-titlebar { background: var(--surface-inset); box-shadow: 0 1px 0 rgb(255 255 255 / 5%) inset; }
-.workspace-window-titlebar.is-active { background: color-mix(in srgb, var(--accent-subtle-bg) 35%, var(--bg-card)); }
-.workspace-window-titlebar.is-active::after { content: ''; position: absolute; bottom: -1px; left: 12px; width: 24px; height: 2px; border-radius: 2px; background: var(--el-color-primary); }
+.workspace-window-titlebar {
+  background: var(--bg-subtle);
+}
+.workspace-window-titlebar.is-active {
+  background: var(--bg-card);
+}
 </style>

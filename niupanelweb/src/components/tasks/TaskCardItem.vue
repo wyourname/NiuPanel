@@ -1,5 +1,7 @@
 <template>
-  <div class="relative select-none touch-pan-y overflow-hidden bg-transparent group">
+  <div
+    class="relative select-none touch-pan-y overflow-hidden bg-transparent group"
+  >
     <TaskCardSwipeActions
       :is-mobile="appStore.isMobile"
       :max-left="maxLeft"
@@ -32,6 +34,7 @@
         :selection-mode="selectionMode"
         :task="task"
         @logs="emit('logs', task)"
+        @edit="emit('edit', task)"
         @more-actions="emit('more-actions', task)"
         @run="emit('run', task.id)"
         @selection-change="handleSelectionChange"

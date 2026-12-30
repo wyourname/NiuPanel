@@ -1,12 +1,21 @@
 <template>
   <div class="relative min-h-0 flex-1 overflow-hidden">
-    <div v-if="loading" class="absolute inset-0 z-10 bg-card/70 flex-center" role="status" aria-label="正在加载文件"><span class="i-ep-loading animate-spin text-xl text-primary" /></div>
+    <div
+      v-if="loading"
+      class="absolute inset-0 z-10 bg-card/70 flex-center"
+      role="status"
+      aria-label="正在加载文件"
+    >
+      <span class="i-ep-loading animate-spin text-xl text-primary" />
+    </div>
     <div class="h-full min-h-0 overflow-y-auto custom-scrollbar">
       <div
         v-if="items.length === 0 && !loading"
         class="h-[50vh] flex flex-col items-center justify-center select-none"
       >
-        <div class="mb-4 h-14 w-14 rounded-md border border-light/40 bg-soft/50 flex-center">
+        <div
+          class="mb-4 h-14 w-14 rounded-md border border-light/40 bg-soft/50 flex-center"
+        >
           <div :class="emptyStateIcon" class="text-3xl text-muted"></div>
         </div>
         <p class="text-sm font-medium text-muted">
@@ -21,9 +30,7 @@
         v-else
         class="divide-y divide-light/70 border-b border-light/70 bg-card"
         :inert="loading"
-        :class="selectedPaths.length > 0
-          ? 'pb-[calc(var(--mobile-dock-clearance)+128px)]'
-          : 'pb-[var(--mobile-dock-clearance)]'"
+        :class="selectedPaths.length > 0 ? 'pb-[128px]' : 'pb-4'"
       >
         <article
           v-for="row in items"
@@ -34,7 +41,10 @@
           @touchstart="emit('touch-start', row)"
           @touchend="emit('touch-end')"
           @touchmove="emit('touch-move')"
-          @touchcancel="emit('touch-move'); emit('touch-end')"
+          @touchcancel="
+            emit('touch-move');
+            emit('touch-end');
+          "
         >
           <div
             v-if="isSelected(row)"
@@ -45,26 +55,46 @@
             <button
               type="button"
               class="h-11 w-11 shrink-0 cursor-pointer rounded-md flex-center transition-colors"
-              :class="isSelected(row)
-                ? 'bg-primary text-white'
-                : getFileIconBgClass(row)"
-              :aria-label="isSelected(row) ? `取消选择 ${row.name}` : `选择 ${row.name}`"
+              :class="
+                isSelected(row) ? 'primary-fill' : getFileIconBgClass(row)
+              "
+              :aria-label="
+                isSelected(row) ? `取消选择 ${row.name}` : `选择 ${row.name}`
+              "
               :aria-pressed="isSelected(row)"
               @click.stop="emit('toggle-selection', row)"
               @touchstart.stop
               @touchend.stop
               @touchmove.stop
             >
-              <div :class="isSelected(row) ? 'i-ep-check' : getFileIconClass(row)" class="text-[20px]" aria-hidden="true"></div>
+              <div
+                :class="isSelected(row) ? 'i-ep-check' : getFileIconClass(row)"
+                class="text-[20px]"
+                aria-hidden="true"
+              ></div>
             </button>
 
-            <button type="button" class="min-h-11 min-w-0 flex-1 cursor-pointer text-left" :aria-label="`${row.is_dir ? '打开目录' : '打开文件'} ${row.name}`" @click="emit('item-click', row)">
-              <span class="line-clamp-2 break-all text-[13px] font-medium leading-5 text-default">
+            <button
+              type="button"
+              class="min-h-11 min-w-0 flex-1 cursor-pointer text-left"
+              :aria-label="`${row.is_dir ? '打开目录' : '打开文件'} ${row.name}`"
+              @click="emit('item-click', row)"
+            >
+              <span
+                class="line-clamp-2 break-all text-[13px] font-medium leading-5 text-default"
+              >
                 {{ row.name }}
               </span>
-              <span v-if="searchQuery" class="block truncate text-[10px] text-muted">{{ row.path }}</span>
+              <span
+                v-if="searchQuery"
+                class="block truncate text-[10px] text-muted"
+                >{{ row.path }}</span
+              >
               <span class="mt-0.5 flex min-w-0 items-center gap-2 truncate">
-                <span v-if="!row.is_dir" class="font-mono text-[11px] text-muted tabular-nums">
+                <span
+                  v-if="!row.is_dir"
+                  class="font-mono text-[11px] text-muted tabular-nums"
+                >
                   {{ formatFileSize(row.size) }}
                 </span>
                 <span
@@ -94,7 +124,10 @@
               </button>
               <template #dropdown>
                 <el-dropdown-menu class="modern-dropdown">
-                  <el-dropdown-item v-if="!row.is_dir && isEditableFile(row.name)" command="edit">
+                  <el-dropdown-item
+                    v-if="!row.is_dir && isEditableFile(row.name)"
+                    command="edit"
+                  >
                     <div class="i-ep-edit mr-2"></div>
                     编辑
                   </el-dropdown-item>
@@ -102,7 +135,10 @@
                     <div class="i-ep-download mr-2"></div>
                     下载
                   </el-dropdown-item>
-                  <el-dropdown-item v-if="!row.is_dir && isArchiveFile(row.name)" command="extract">
+                  <el-dropdown-item
+                    v-if="!row.is_dir && isArchiveFile(row.name)"
+                    command="extract"
+                  >
                     <div class="i-ep-box mr-2"></div>
                     解压
                   </el-dropdown-item>

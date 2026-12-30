@@ -1,10 +1,10 @@
 import { computed, ref } from "vue";
 import { useAppStore } from "../stores/app";
 import { useTaskStore } from "../stores/tasks";
-import { createTaskDraft } from "./taskCreateDefaults";
 import { useTaskDialogBackActions } from "./useTaskDialogBackActions";
-import type { Env, Task } from "@/types";
-import type { TaskWizardInitialData } from "./useTaskWizardData";
+import type { Task } from "@/types";
+import { useWorkspaceStore } from "@/stores/workspace";
+import type { TaskCreateWindowOptions } from "@/types/workspace";
 
 type UseTaskDialogStateOptions = {
   appStore: ReturnType<typeof useAppStore>;
@@ -15,8 +15,7 @@ export function useTaskDialogState({
   appStore,
   taskStore,
 }: UseTaskDialogStateOptions) {
-  const wizardVisible = ref(false);
-  const editingTask = ref<TaskWizardInitialData | null>(null);
+  const workspace = useWorkspaceStore();
   const logVisible = ref(false);
   const currentLogTaskId = ref<number | null>(null);
   const shareVisible = ref(false);
@@ -33,29 +32,11 @@ export function useTaskDialogState({
     logVisible,
     shareVisible,
     variableEditorVisible,
-    wizardVisible,
   });
 
-  const openCreate = (
-    environments: Env[] = [],
-    initialData: TaskWizardInitialData = {},
-  ) => {
-    editingTask.value = {
-      ...createTaskDraft(environments),
-      ...initialData,
-    };
-    wizardVisible.value = true;
-  };
-
-  const openEdit = (task: Task) => {
-    editingTask.value = { ...task };
-    wizardVisible.value = true;
-  };
-
-  const handleWizardSuccess = () => {
-    wizardVisible.value = false;
-    taskStore.refreshTasks(true);
-  };
+  const openCreate = (options: TaskCreateWindowOptions = {}) =>
+    workspace.openTaskCreateWindow(options);
+  const openEdit = (task: Task) => workspace.openTaskEditorWindow(task, "edit");
 
   const openLogs = (task: Task) => {
     currentLogTaskId.value = task.id;
@@ -80,9 +61,7 @@ export function useTaskDialogState({
   return {
     currentLogTask,
     currentTaskForVariables,
-    editingTask,
     handleVariableEditSuccess,
-    handleWizardSuccess,
     logVisible,
     openCreate,
     openEdit,
@@ -92,6 +71,5 @@ export function useTaskDialogState({
     shareVisible,
     tasksToShare,
     variableEditorVisible,
-    wizardVisible,
   };
 }

@@ -11,7 +11,7 @@ import type { PaletteItem } from "./types";
 
 export const navItems: PaletteItem[] = [
   {
-    title: "系统概览",
+    title: "工作台",
     desc: "查看系统状态和统计",
     path: "/overview",
     icon: DataAnalysis,
@@ -62,6 +62,12 @@ export const navItems: PaletteItem[] = [
 ];
 
 export const commandItems: PaletteItem[] = [
+  {
+    title: "从 URL 导入任务",
+    desc: "通过脚本链接快速导入任务",
+    action: "import_task_url",
+    type: "command",
+  },
   {
     title: "刷新数据",
     desc: "重新加载当前页面数据",

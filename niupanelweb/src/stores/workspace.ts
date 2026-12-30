@@ -1,9 +1,19 @@
 import { computed, ref } from "vue";
+import { useWindowSize } from "@vueuse/core";
+import {
+  defaultBounds,
+  getTaskEditorBounds,
+  getFileEditorBounds,
+  getTaskEditorWindowMode,
+  getRestoredWindowBounds,
+  type WorkspaceAreaSize,
+} from "@/workspace/geometry";
 import { defineStore } from "pinia";
 import { workspaceAppMap } from "@/workspace/apps";
 import type {
   FileEditorWindowPayload,
   PluginWorkspaceWindowPayload,
+  TaskCreateWindowOptions,
   TaskEditorWindowMode,
   TaskEditorWindowPayload,
   TaskLogWindowPayload,
@@ -16,16 +26,7 @@ import type { FileItem, PluginAppRecord, Task } from "@/types";
 import { primaryPluginRoute, usePluginAppsStore } from "@/stores/pluginApps";
 import { normalizePluginRoute, pluginRoutePath } from "@/utils/pluginRoutes";
 
-const taskWizardWindowWidth = 480;
-
 type WorkspaceCloseGuard = () => boolean | Promise<boolean>;
-
-const defaultBounds = (offset: number): WorkspaceWindowBounds => ({
-  x: 120 + offset,
-  y: 78 + offset,
-  width: 900,
-  height: 620,
-});
 
 const taskEditorMeta: Record<
   TaskEditorWindowMode,
@@ -38,123 +39,39 @@ const taskEditorMeta: Record<
   cron: { title: "定时规则", icon: "i-ep-clock" },
 };
 
-const getViewportBounds = (): WorkspaceWindowBounds => {
-  if (typeof window === "undefined") {
-    return { x: 16, y: 16, width: 900, height: 620 };
-  }
-
-  return {
-    x: 12,
-    y: 12,
-    width: Math.max(320, window.innerWidth - 24),
-    height: Math.max(240, window.innerHeight - 104),
-  };
-};
-
-const getWorkspaceArea = (): WorkspaceWindowBounds => {
-  if (typeof window === "undefined") {
-    return { x: 16, y: 56, width: 1120, height: 680 };
-  }
-
-  return {
-    x: 16,
-    y: 58,
-    width: Math.max(640, window.innerWidth - 32),
-    height: Math.max(420, window.innerHeight - 148),
-  };
-};
-
-const getTaskEditorBounds = (
-  mode: TaskEditorWindowMode,
-  offset: number,
-): WorkspaceWindowBounds => {
-  const area = getWorkspaceArea();
-
-  if (mode === "script") {
-    return {
-      x: area.x + Math.max(0, Math.floor((area.width - 1120) / 2)) + offset,
-      y: area.y + 12 + offset,
-      width: Math.min(1120, area.width - offset),
-      height: Math.min(740, area.height - 24 - offset),
-    };
-  }
-
-  if (mode === "variables") {
-    return {
-      x: area.x + Math.max(0, Math.floor((area.width - 980) / 2)) + offset,
-      y: area.y + 18 + offset,
-      width: Math.min(980, area.width - offset),
-      height: Math.min(680, area.height - 28 - offset),
-    };
-  }
-
-  if (mode === "cron") {
-    return {
-      x: area.x + Math.max(0, Math.floor((area.width - 620) / 2)) + offset,
-      y: area.y + 32 + offset,
-      width: Math.min(620, area.width - offset),
-      height: Math.min(560, area.height - 40 - offset),
-    };
-  }
-
-  return {
-    x:
-      area.x +
-      Math.max(0, Math.floor((area.width - taskWizardWindowWidth) / 2)) +
-      offset,
-    y: area.y + 18 + offset,
-    width: Math.min(taskWizardWindowWidth, area.width - offset),
-    height: Math.min(700, area.height - 30 - offset),
-  };
-};
-
-const getFileEditorBounds = (offset: number): WorkspaceWindowBounds => {
-  const area = getWorkspaceArea();
-  const width = Math.max(560, Math.min(1120, area.width - 24 - offset));
-  const height = Math.max(420, Math.min(760, area.height - 24 - offset));
-
-  return {
-    x: area.x + Math.max(0, Math.floor((area.width - width) / 2)) + offset,
-    y: area.y + 12 + offset,
-    width,
-    height,
-  };
-};
-
-const getTaskEditorWindowMode = (
-  target: WorkspaceWindow,
-): TaskEditorWindowMode | null => {
-  if (target.appId !== "task-editor") return null;
-  return (target.payload as TaskEditorWindowPayload).mode ?? null;
-};
-
-const pluginRouteMeta = (
-  app: PluginAppRecord,
-  routePath: string,
-) =>
+const pluginRouteMeta = (app: PluginAppRecord, routePath: string) =>
   app.ui.routes.find(
     (route) => pluginRoutePath(app.plugin_id, route.path) === routePath,
   ) ?? primaryPluginRoute(app);
 
-const getRestoredWindowBounds = (
-  target: WorkspaceWindow,
-  offset: number,
-): WorkspaceWindowBounds => {
-  const taskEditorMode = getTaskEditorWindowMode(target);
-  if (taskEditorMode) return getTaskEditorBounds(taskEditorMode, offset);
-  if (target.appId === "file-editor") return getFileEditorBounds(offset);
-  return defaultBounds(offset);
-};
-
 export const useWorkspaceStore = defineStore("workspace", () => {
+  const viewport = useWindowSize();
+  const containerArea = ref<WorkspaceAreaSize | null>(null);
+  const areaSize = computed(
+    () =>
+      containerArea.value ?? {
+        width: viewport.width.value,
+        height: viewport.height.value,
+      },
+  );
+  const bounds = computed<WorkspaceWindowBounds>(() => ({
+    x: 12,
+    y: 12,
+    width: areaSize.value.width - 24,
+    height: areaSize.value.height - 24,
+  }));
+  const setArea = (area: WorkspaceAreaSize | null) => {
+    containerArea.value = area;
+  };
   const windows = ref<WorkspaceWindow[]>([]);
   const activeWindowId = ref<string | null>(null);
   const zCounter = ref(80);
   const windowSeq = ref(0);
   const closeGuards = new Map<string, WorkspaceCloseGuard>();
 
-  const activeWindow = computed(() =>
-    windows.value.find((item) => item.id === activeWindowId.value) ?? null,
+  const activeWindow = computed(
+    () =>
+      windows.value.find((item) => item.id === activeWindowId.value) ?? null,
   );
 
   const visibleWindows = computed(() =>
@@ -195,7 +112,9 @@ export const useWorkspaceStore = defineStore("workspace", () => {
     windows.value.splice(index, 1);
     closeGuards.delete(id);
     if (activeWindowId.value === id) {
-      const next = windows.value.at(-1);
+      const next = windowsByZIndex.value
+        .filter((item) => !item.minimized)
+        .at(-1);
       activeWindowId.value = next?.id ?? null;
       if (next) next.zIndex = nextZIndex();
     }
@@ -292,8 +211,8 @@ export const useWorkspaceStore = defineStore("workspace", () => {
 
     target.maximized = !target.maximized;
     target.bounds = target.maximized
-      ? getViewportBounds()
-      : getRestoredWindowBounds(target, 20);
+      ? bounds.value
+      : getRestoredWindowBounds(bounds.value, target, 20);
     focusWindow(id);
   };
 
@@ -310,14 +229,11 @@ export const useWorkspaceStore = defineStore("workspace", () => {
     };
   };
 
-  const placeWindow = (
-    id: string,
-    placement: WorkspaceWindowPlacement,
-  ) => {
+  const placeWindow = (id: string, placement: WorkspaceWindowPlacement) => {
     const target = windows.value.find((item) => item.id === id);
     if (!target) return;
 
-    const area = getWorkspaceArea();
+    const area = bounds.value;
     const gap = 12;
     const halfWidth = Math.floor((area.width - gap) / 2);
 
@@ -340,9 +256,9 @@ export const useWorkspaceStore = defineStore("workspace", () => {
     } else if (placement === "center") {
       const taskEditorMode = getTaskEditorWindowMode(target);
       if (target.appId === "file-editor") {
-        target.bounds = getFileEditorBounds(0);
+        target.bounds = getFileEditorBounds(bounds.value, 0);
       } else if (taskEditorMode) {
-        target.bounds = getTaskEditorBounds(taskEditorMode, 0);
+        target.bounds = getTaskEditorBounds(bounds.value, taskEditorMode, 0);
       } else {
         target.bounds = {
           x: area.x + Math.max(0, Math.floor((area.width - 980) / 2)),
@@ -353,6 +269,7 @@ export const useWorkspaceStore = defineStore("workspace", () => {
       }
     } else {
       target.bounds = getRestoredWindowBounds(
+        bounds.value,
         target,
         (windows.value.length % 5) * 28,
       );
@@ -373,7 +290,7 @@ export const useWorkspaceStore = defineStore("workspace", () => {
   };
 
   const cascadeWindows = () => {
-    const area = getWorkspaceArea();
+    const area = bounds.value;
     const targets = windows.value.filter((item) => !item.minimized);
     targets.forEach((item, index) => {
       const offset = (index % 7) * 26;
@@ -393,7 +310,7 @@ export const useWorkspaceStore = defineStore("workspace", () => {
     const targets = windows.value.filter((item) => !item.minimized);
     if (targets.length === 0) return;
 
-    const area = getWorkspaceArea();
+    const area = bounds.value;
     const gap = 12;
     const columns = Math.ceil(Math.sqrt(targets.length));
     const rows = Math.ceil(targets.length / columns);
@@ -445,7 +362,7 @@ export const useWorkspaceStore = defineStore("workspace", () => {
       title: options.title ?? app?.title ?? "Workspace",
       subtitle: options.subtitle,
       icon: options.icon ?? app?.icon ?? "i-ep-copy-document",
-      bounds: options.bounds ?? defaultBounds(offset),
+      bounds: options.bounds ?? defaultBounds(bounds.value, offset),
       zIndex: nextZIndex(),
       minimized: false,
       maximized: false,
@@ -457,8 +374,12 @@ export const useWorkspaceStore = defineStore("workspace", () => {
     return created;
   };
 
-  const openTaskLogWindow = (task: Task, runId: number | null = null) => {
-    const documentKey = `task-log:${task.id}:${runId ?? "live"}`;
+  const openTaskLogWindow = (
+    task: Task,
+    runId: number | null = null,
+    options: { newWindow?: boolean } = {},
+  ) => {
+    const documentKey = `task-log:${task.id}:${runId ?? "live"}${options.newWindow ? `:window:${nextWindowSeq()}` : ""}`;
     const payload: TaskLogWindowPayload = {
       task,
       taskId: task.id,
@@ -473,10 +394,7 @@ export const useWorkspaceStore = defineStore("workspace", () => {
     });
   };
 
-  const openTaskEditorWindow = (
-    task: Task,
-    mode: TaskEditorWindowMode,
-  ) => {
+  const openTaskEditorWindow = (task: Task, mode: TaskEditorWindowMode) => {
     if (mode === "create") return openTaskCreateWindow();
 
     const documentKey = `task-editor:${mode}:${task.id}`;
@@ -492,11 +410,11 @@ export const useWorkspaceStore = defineStore("workspace", () => {
     return openWindow("task-editor", documentKey, payload, {
       title: `${meta.title} - ${task.name}`,
       icon: meta.icon,
-      bounds: getTaskEditorBounds(mode, offset),
+      bounds: getTaskEditorBounds(bounds.value, mode, offset),
     });
   };
 
-  const openTaskCreateWindow = (options: { uploadedFile?: File } = {}) => {
+  const openTaskCreateWindow = (options: TaskCreateWindowOptions = {}) => {
     const documentKey = options.uploadedFile
       ? `task-editor:create-upload:${options.uploadedFile.name}:${options.uploadedFile.lastModified}:${nextWindowSeq()}`
       : "task-editor:create";
@@ -506,11 +424,18 @@ export const useWorkspaceStore = defineStore("workspace", () => {
     };
     const offset = (windows.value.length % 5) * 22;
 
-    return openWindow("task-editor", documentKey, payload, {
+    const window = openWindow("task-editor", documentKey, payload, {
       title: "新建任务",
       icon: "i-ep-plus",
-      bounds: getTaskEditorBounds("create", offset),
+      bounds: getTaskEditorBounds(bounds.value, "create", offset),
     });
+    if (options.sourceMode) {
+      window.payload = {
+        ...window.payload,
+        sourceRequest: { mode: options.sourceMode },
+      } as TaskEditorWindowPayload;
+    }
+    return window;
   };
 
   const openFileEditorWindow = (file: Pick<FileItem, "name" | "path">) => {
@@ -532,7 +457,7 @@ export const useWorkspaceStore = defineStore("workspace", () => {
       title: file.name,
       subtitle: file.path,
       icon: "i-ep-document",
-      bounds: getFileEditorBounds(offset),
+      bounds: getFileEditorBounds(bounds.value, offset),
     });
   };
 
@@ -569,17 +494,22 @@ export const useWorkspaceStore = defineStore("workspace", () => {
       ? `app:${appId}:${nextWindowSeq()}`
       : `app:${appId}`;
 
-    return openWindow(appId, documentKey, {}, {
-      title: app.title,
-      subtitle: instanceNumber > 1 ? `窗口 ${instanceNumber}` : undefined,
-      icon: app.icon,
-      bounds: {
-        x: 88 + (windows.value.length % 4) * 30,
-        y: 58 + (windows.value.length % 4) * 26,
-        width: Math.min(1180, Math.max(860, window.innerWidth - 180)),
-        height: Math.min(760, Math.max(560, window.innerHeight - 170)),
+    return openWindow(
+      appId,
+      documentKey,
+      {},
+      {
+        title: app.title,
+        subtitle: instanceNumber > 1 ? `窗口 ${instanceNumber}` : undefined,
+        icon: app.icon,
+        bounds: {
+          x: 88 + (windows.value.length % 4) * 30,
+          y: 58 + (windows.value.length % 4) * 26,
+          width: Math.min(1180, Math.max(860, window.innerWidth - 180)),
+          height: Math.min(760, Math.max(560, window.innerHeight - 170)),
+        },
       },
-    });
+    );
   };
 
   const openPluginAppWindow = (app: PluginAppRecord, path?: string) => {
@@ -607,10 +537,7 @@ export const useWorkspaceStore = defineStore("workspace", () => {
     });
   };
 
-  const navigatePluginWindow = (
-    windowId: string,
-    path: string,
-  ) => {
+  const navigatePluginWindow = (windowId: string, path: string) => {
     const target = windows.value.find((item) => item.id === windowId);
     if (!target || !target.appId.startsWith("plugin:")) return;
 
@@ -642,6 +569,8 @@ export const useWorkspaceStore = defineStore("workspace", () => {
   };
 
   return {
+    area: areaSize,
+    setArea,
     activeWindow,
     activeWindowId,
     cascadeWindows,

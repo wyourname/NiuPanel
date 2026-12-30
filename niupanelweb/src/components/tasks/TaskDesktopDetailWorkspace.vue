@@ -32,10 +32,7 @@
         @save="emit('save-script')"
       />
 
-      <div
-        v-if="activeTab === 'var'"
-        class="full bg-white dark:bg-[#0e1621]"
-      >
+      <div v-if="activeTab === 'var'" class="full bg-card">
         <TaskVariableEditor
           :task-id="task.id"
           @success="emit('variables-saved')"
@@ -48,7 +45,6 @@
         @view-log="(logPath, runId) => emit('view-log', logPath, runId)"
       />
     </div>
-
     <TaskDetailFooterDock
       :active-tab="activeTab"
       :task="task"

@@ -106,8 +106,6 @@ impl ScriptExecutor {
 
         self.write_log_line(format!("### Starting Execution: {} ###", desc))
             .await;
-        self.write_sdk_status_log(&final_env_vars, runtime.name())
-            .await;
 
         let work_dir = Self::working_dir(&config.path);
         let mut tokio_cmd = self.build_tokio_command(&inner_std_cmd, &work_dir);
@@ -344,30 +342,6 @@ impl ScriptExecutor {
         {
             error_msg!("Failed to write task log: {}", e);
         }
-    }
-
-    async fn write_sdk_status_log(&self, env: &HashMap<String, String>, runtime_name: &str) {
-        let auth_status = if env.contains_key("NIUPANEL_SDK_CONTEXT") {
-            "内部任务身份已启用，无需配置 API Key"
-        } else {
-            "内部任务身份未启用，将回退到外部 API Key"
-        };
-        let global_status = if env
-            .get("NIUPANEL_SDK_AUTO_GLOBALS")
-            .is_some_and(|value| matches!(value.as_str(), "0" | "false" | "False" | "FALSE"))
-        {
-            "自动全局变量已关闭"
-        } else if matches!(runtime_name, "Python" | "Node.js") {
-            "脚本内可直接使用 niu"
-        } else {
-            "Shell 内可通过 Python/Node SDK 路径使用 niu"
-        };
-
-        self.write_log_line(format!(
-            "[NiuPanel SDK] {}；{}。",
-            auth_status, global_status
-        ))
-        .await;
     }
 
     async fn prepare_environment(

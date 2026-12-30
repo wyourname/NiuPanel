@@ -24,7 +24,7 @@ use tokio::signal;
 use tower_cookies::CookieManagerLayer;
 
 pub async fn run() -> Result<Option<tracing_appender::non_blocking::WorkerGuard>> {
-    let _ = rustls::crypto::ring::default_provider().install_default();
+    let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
 
     let mut config = Config::from_env().context("Failed to load configuration")?;
     initialize_sdk_paths(&mut config).await?;

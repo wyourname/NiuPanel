@@ -1,6 +1,5 @@
 import { computed, ref, type ComputedRef, type Ref } from "vue";
 import * as envApi from "../api/environment";
-import * as taskApi from "../api/tasks";
 import * as variableApi from "../api/variable";
 import type { Env, Task, Variable } from "@/types";
 import {
@@ -63,6 +62,10 @@ export function useTaskWizardData({
       .filter((version): version is string => Boolean(version)),
   );
 
+  const refreshEnvironments = async () => {
+    environments.value = (await envApi.getEnvironments()).data;
+  };
+
   const loadWizardData = async () => {
     try {
       const [envRes, taskRes] = await Promise.all([
@@ -95,6 +98,11 @@ export function useTaskWizardData({
     if (isEdit.value && data?.id) {
       Object.assign(form, {
         ...data,
+        description: data.description ?? "",
+        path: data.path ?? "",
+        command: data.command ?? "",
+        cron_schedule: data.cron_schedule ?? "",
+        requirements: data.requirements ?? "",
         env_version: normalizeEnvVersion(data.env_version),
         timeout_sec: data.timeout_sec ?? 0,
         cpu_limit: data.cpu_limit ?? 0,
@@ -121,12 +129,12 @@ export function useTaskWizardData({
         // Variable hydration is best-effort; task editing should still open.
       }
     }
-
   };
 
   return {
     allTasks,
     environments,
+    refreshEnvironments,
     loadWizardData,
     nodeVersions,
     pythonVersions,

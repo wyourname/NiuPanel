@@ -1,5 +1,10 @@
-import { onMounted, onScopeDispose, ref, type Ref } from "vue";
-import * as echarts from "echarts";
+import { useResizeObserver } from "@vueuse/core";
+import { onScopeDispose, ref, type Ref } from "vue";
+import * as echarts from "echarts/core";
+import { BarChart } from "echarts/charts";
+import { GridComponent, TooltipComponent } from "echarts/components";
+import { CanvasRenderer } from "echarts/renderers";
+echarts.use([BarChart, GridComponent, TooltipComponent, CanvasRenderer]);
 import { useAppStore } from "@/stores/app";
 import type { OverviewChartData } from "@/types";
 
@@ -7,25 +12,12 @@ export function useOverviewChart(chartData: Ref<OverviewChartData>) {
   const appStore = useAppStore();
   const trendChartRef = ref<HTMLElement | null>(null);
   let trendChart: echarts.ECharts | null = null;
-  let initRetryTimer: ReturnType<typeof setTimeout> | null = null;
-
-  const clearInitRetry = () => {
-    if (initRetryTimer) clearTimeout(initRetryTimer);
-    initRetryTimer = null;
-  };
-
   const initCharts = () => {
     if (!trendChartRef.value) return;
 
     const dom = trendChartRef.value;
 
-    if (dom.clientWidth === 0 || dom.clientHeight === 0) {
-      clearInitRetry();
-      initRetryTimer = setTimeout(() => {
-        initCharts();
-      }, 100);
-      return;
-    }
+    if (!dom.clientWidth || !dom.clientHeight) return;
 
     if (!trendChart) {
       trendChart = echarts.init(dom);
@@ -35,18 +27,18 @@ export function useOverviewChart(chartData: Ref<OverviewChartData>) {
   const updateCharts = () => {
     if (!trendChart) return;
 
-    const isDark = appStore.isDark;
     const isMobile = appStore.isMobile;
-    const textColor = isDark ? "#7f91a4" : "#707579";
-    const gridColor = isDark ? "#101921" : "#f1f5f9";
+    const styles = getComputedStyle(document.documentElement);
+    const textColor = styles.getPropertyValue("--text-secondary").trim();
+    const gridColor = styles.getPropertyValue("--border-light").trim();
 
     trendChart.setOption({
       tooltip: {
         trigger: "axis",
         axisPointer: { type: "shadow" },
-        backgroundColor: isDark ? "#17212b" : "#fff",
+        backgroundColor: styles.getPropertyValue("--bg-card").trim(),
         borderColor: gridColor,
-        textStyle: { color: textColor, fontSize: 10 },
+        textStyle: { color: textColor, fontSize: 12 },
       },
       grid: {
         left: "0%",
@@ -58,14 +50,18 @@ export function useOverviewChart(chartData: Ref<OverviewChartData>) {
       xAxis: {
         type: "category",
         data: chartData.value.hours,
-        axisLabel: { interval: isMobile ? 5 : 2, color: textColor, fontSize: 9 },
+        axisLabel: {
+          interval: isMobile ? 5 : 2,
+          color: textColor,
+          fontSize: 12,
+        },
         axisLine: { show: false },
         axisTick: { show: false },
       },
       yAxis: {
         type: "value",
         splitLine: { lineStyle: { color: gridColor, type: "dashed" } },
-        axisLabel: { color: textColor, fontSize: 9 },
+        axisLabel: { color: textColor, fontSize: 12 },
       },
       series: [
         {
@@ -87,17 +83,14 @@ export function useOverviewChart(chartData: Ref<OverviewChartData>) {
     });
   };
 
-  const resizeTrendChart = () => {
+  useResizeObserver(trendChartRef, () => {
+    if (!trendChartRef.value?.clientWidth) return;
+    initCharts();
     trendChart?.resize();
-  };
-
-  onMounted(() => {
-    window.addEventListener("resize", resizeTrendChart);
+    updateCharts();
   });
 
   onScopeDispose(() => {
-    clearInitRetry();
-    window.removeEventListener("resize", resizeTrendChart);
     trendChart?.dispose();
     trendChart = null;
   });

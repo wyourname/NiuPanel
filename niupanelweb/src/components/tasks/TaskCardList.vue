@@ -1,7 +1,13 @@
 <template>
   <div
     class="h-full overflow-y-auto custom-scrollbar p-0 md:p-2"
-    :style="appStore.isMobile ? { paddingBottom: `calc(var(--mobile-dock-clearance) + ${selectionMode ? 128 : 16}px)` } : undefined"
+    :style="
+      appStore.isMobile
+        ? {
+            paddingBottom: `${selectionMode ? 128 : 16}px`,
+          }
+        : undefined
+    "
     @scroll.passive="handleScroll"
   >
     <TaskCardItem
@@ -51,8 +57,16 @@
       <div class="h-11 w-11 rounded-md bg-soft flex-center mb-3">
         <div class="i-ep-folder-opened text-[20px]"></div>
       </div>
-      <span class="text-[13px] font-bold text-default">还没有任务</span>
-      <span class="mt-1 text-[11px]">点击右下角按钮创建第一个任务</span>
+      <span class="text-sm font-semibold text-default">{{
+        filtered ? "没有匹配的任务" : "还没有任务"
+      }}</span>
+      <button
+        type="button"
+        class="mt-3 min-h-11 rounded-md px-4 text-sm text-primary hover:bg-soft"
+        @click="filtered ? emit('clear-filter') : emit('create')"
+      >
+        {{ filtered ? "清除筛选" : "新建任务" }}
+      </button>
     </div>
   </div>
 </template>
@@ -70,6 +84,7 @@ const props = withDefaults(
     selectedTasks?: Task[];
     selectionMode?: boolean;
     tasks: Task[];
+    filtered: boolean;
   }>(),
   {
     loading: false,
@@ -80,6 +95,8 @@ const props = withDefaults(
 );
 
 const emit = defineEmits<{
+  (e: "create"): void;
+  (e: "clear-filter"): void;
   (e: "selection-change", task: Task, val: boolean): void;
   (e: "run", id: number): void;
   (e: "stop", id: number): void;
@@ -110,7 +127,8 @@ const handleScroll = (event: Event) => {
   if (props.loading || props.noMore) return;
 
   const target = event.currentTarget as HTMLElement;
-  const remaining = target.scrollHeight - target.scrollTop - target.clientHeight;
+  const remaining =
+    target.scrollHeight - target.scrollTop - target.clientHeight;
   if (remaining <= 10) emit("load-more");
 };
 </script>

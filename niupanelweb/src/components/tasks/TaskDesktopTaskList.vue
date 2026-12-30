@@ -20,7 +20,17 @@
       </el-skeleton>
     </div>
 
-    <div v-else>
+    <div
+      v-else
+      class="task-register"
+      :class="{ 'is-selecting': selectionMode }"
+    >
+      <div v-if="tasks.length" class="task-register-columns" aria-hidden="true">
+        <span>任务 / 脚本</span><span>运行状态</span
+        ><span class="task-schedule-column">执行计划</span
+        ><span class="task-next-column">下次运行</span
+        ><span class="task-action-column">操作</span>
+      </div>
       <div
         v-if="tasks.length === 0"
         class="flex-center flex-col px-6 py-20 text-center text-muted"
@@ -28,8 +38,16 @@
         <div class="h-11 w-11 rounded-md bg-soft flex-center mb-3">
           <div class="i-ep-search text-[20px]"></div>
         </div>
-        <span class="text-[13px] font-bold text-default">没有符合条件的任务</span>
-        <span class="mt-1 text-[11px]">可以调整搜索内容或状态筛选</span>
+        <span class="text-sm font-semibold text-default">{{
+          filtered ? "没有匹配的任务" : "还没有任务"
+        }}</span>
+        <button
+          type="button"
+          class="mt-3 min-h-11 rounded-md px-4 text-sm text-primary hover:bg-soft"
+          @click="filtered ? emit('clear-filter') : emit('create')"
+        >
+          {{ filtered ? "清除筛选" : "新建任务" }}
+        </button>
       </div>
 
       <el-dropdown
@@ -40,23 +58,25 @@
         @command="(command: unknown) => handleContextCommand(command, task)"
         class="block w-full"
       >
-        <TaskCardItem
+        <TaskDeskRow
           class="task-navigator-item"
-          :class="{ 'is-active': isTaskSelected(task) }"
           :task="task"
-          :is-selected="isTaskSelected(task)"
+          :selected="isTaskSelected(task)"
           :selection-mode="selectionMode"
-          @selection-change="(selectedTask, selected) => emit('selection-change', selectedTask, selected)"
-          @logs="emit('select-task', task)"
-          @more-actions="emit('more-actions', $event)"
-          @delete="emit('delete', $event)"
+          @select="emit('selection-change', task, $event)"
+          @open="
+            selectionMode
+              ? emit('selection-change', task, !isTaskSelected(task))
+              : emit('select-task', task)
+          "
           @run="emit('run', $event)"
-          @stop="emit('stop', $event)"
-          @enable="emit('toggle-enable', task, true)"
-          @disable="emit('toggle-enable', task, false)"
+          @command="handleContextCommand($event, task)"
         />
         <template #dropdown>
           <el-dropdown-menu class="modern-dropdown w-48">
+            <el-dropdown-item command="new_log_window"
+              >新开日志窗口</el-dropdown-item
+            >
             <el-dropdown-item command="stop" v-if="task.status === 'Running'">
               <div class="flex items-center gap-3">
                 <div class="i-ep-video-pause text-lg text-rose-500"></div>
@@ -91,9 +111,13 @@
               <div class="flex items-center gap-3">
                 <div
                   class="text-lg"
-                  :class="task.enabled ? 'i-ep-turn-off text-amber-500' : 'i-ep-open text-emerald-500'"
+                  :class="
+                    task.enabled
+                      ? 'i-ep-turn-off text-amber-500'
+                      : 'i-ep-open text-emerald-500'
+                  "
                 ></div>
-                {{ task.enabled ? '禁用任务' : '启用任务' }}
+                {{ task.enabled ? "禁用任务" : "启用任务" }}
               </div>
             </el-dropdown-item>
             <el-dropdown-item command="share">
@@ -129,12 +153,6 @@
       <div v-if="loading && totalTasks > 0" class="py-3 text-center">
         <div class="i-ep-loading animate-spin text-primary inline-block"></div>
       </div>
-      <div
-        v-if="noMore && totalTasks > 0"
-        class="py-4 text-center label-micro text-muted"
-      >
-        共 {{ totalTasks }} 个任务
-      </div>
     </div>
   </div>
 </template>
@@ -145,19 +163,23 @@ import {
   isTaskContextCommand,
   type TaskContextCommand,
 } from "../../composables/taskPageTypes";
-import TaskCardItem from "./TaskCardItem.vue";
+import TaskDeskRow from "./TaskDeskRow.vue";
 
 const props = defineProps<{
+  expanded: boolean;
   loading: boolean;
   noMore: boolean;
   selectedIds: number[];
   selectedTaskId: number | null;
   selectionMode: boolean;
   tasks: Task[];
+  filtered: boolean;
   totalTasks: number;
 }>();
 
 const emit = defineEmits<{
+  (event: "create"): void;
+  (event: "clear-filter"): void;
   (event: "context-command", command: TaskContextCommand, task: Task): void;
   (event: "delete", id: number): void;
   (event: "load-more"): void;
@@ -179,7 +201,8 @@ const handleScroll = (event: Event) => {
   if (props.loading || props.noMore) return;
 
   const target = event.currentTarget as HTMLElement;
-  const remaining = target.scrollHeight - target.scrollTop - target.clientHeight;
+  const remaining =
+    target.scrollHeight - target.scrollTop - target.clientHeight;
   if (remaining <= 20) emit("load-more");
 };
 
@@ -191,8 +214,61 @@ const isTaskSelected = (task: Task) => {
 </script>
 
 <style scoped>
-.task-navigator-list { padding: 6px; }
-.task-navigator-item { margin-bottom: 5px; border: 1px solid var(--border-light); border-radius: var(--radius-md); background: var(--bg-card); transition: border-color .16s, box-shadow .16s; }
-.task-navigator-item:hover { border-color: var(--border-base); box-shadow: var(--shadow-sm); }
-.task-navigator-item.is-active { border-color: var(--accent-subtle-border); box-shadow: var(--shadow-sm); }
+.task-navigator-list {
+  --task-columns: minmax(220px, 1.35fr) minmax(90px, 0.55fr)
+    minmax(125px, 0.85fr) minmax(135px, 0.85fr) 268px;
+  min-height: 0;
+  padding: 0;
+  border: 1px solid var(--border-light);
+  border-radius: 12px;
+  background: var(--bg-card);
+  box-shadow: var(--shadow-surface);
+}
+.task-register-columns {
+  display: grid;
+  grid-template-columns: var(--task-columns);
+  gap: 16px;
+  align-items: center;
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  min-height: 36px;
+  background: var(--bg-subtle);
+  padding: 0 16px;
+  border-bottom: 1px solid var(--border-light);
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+.task-action-column {
+  text-align: right;
+  padding-right: 6px;
+}
+.is-selecting {
+  padding-left: 22px;
+}
+@container (max-width:1100px) {
+  .task-navigator-list {
+    --task-columns: minmax(180px, 1.5fr) 92px minmax(110px, 0.9fr) 268px;
+  }
+  .task-next-column {
+    display: none;
+  }
+}
+@container (max-width:850px) {
+  .task-navigator-list {
+    --task-columns: minmax(0, 1fr) 92px 268px;
+  }
+  .task-schedule-column {
+    display: none;
+  }
+}
+@container (max-width:700px) {
+  .task-navigator-list {
+    --task-columns: minmax(0, 1fr) 82px;
+  }
+  .task-register-columns {
+    display: none;
+  }
+}
 </style>

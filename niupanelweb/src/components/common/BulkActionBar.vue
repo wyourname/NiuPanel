@@ -5,7 +5,7 @@
       class="transition-colors"
       :class="[
         appStore.isMobile
-          ? 'fixed bottom-[calc(var(--mobile-dock-clearance)+8px)] left-2 right-2 z-100 rounded-lg border border-light bg-card px-3 py-2 shadow-md flex flex-col'
+          ? 'fixed bottom-[calc(var(--mobile-navigation-height)+8px)] left-2 right-2 z-100 rounded-lg border border-light bg-card px-3 py-2 shadow-md flex flex-col'
           : 'relative z-10 shrink-0 border-b border-[var(--accent-subtle-border)] bg-[var(--accent-subtle-bg)] px-4 py-2 flex items-center justify-between gap-3',
       ]"
     >
@@ -45,13 +45,22 @@
 
       <!-- Desktop Counter -->
       <div v-else class="mr-1 flex shrink-0 items-center gap-1.5">
-        <span class="text-[12px] font-bold text-[var(--accent-subtle-text)]">{{ count }}</span>
+        <span class="text-[12px] font-bold text-[var(--accent-subtle-text)]">{{
+          count
+        }}</span>
         <span class="text-[11px] text-muted">{{ t("common.selected") }}</span>
 
         <template v-if="showSelectAll">
           <div class="mx-1 h-4 w-px bg-light"></div>
-          <el-button link type="primary" size="small" @click="emit('select-all')">
-            {{ isAllSelected ? t("common.deselect_all") : t("common.select_all") }}
+          <el-button
+            link
+            type="primary"
+            size="small"
+            @click="emit('select-all')"
+          >
+            {{
+              isAllSelected ? t("common.deselect_all") : t("common.select_all")
+            }}
           </el-button>
         </template>
 
@@ -73,9 +82,7 @@
         <div
           v-if="$slots.more || showDelete"
           class="w-px"
-          :class="
-            appStore.isMobile ? 'h-6 bg-light' : 'h-4 bg-light'
-          "
+          :class="appStore.isMobile ? 'h-6 bg-light' : 'h-4 bg-light'"
         ></div>
 
         <el-dropdown

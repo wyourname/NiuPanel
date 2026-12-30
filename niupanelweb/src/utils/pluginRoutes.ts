@@ -1,3 +1,5 @@
+import type { LocationQueryRaw } from "vue-router";
+
 export type NormalizedPluginRoute = {
   routePath: string;
   routeQuery: Record<string, unknown>;
@@ -46,3 +48,13 @@ export const normalizePluginRoute = (
 
 export const pluginRoutePath = (pluginId: string, path: string) =>
   normalizePluginRoute(pluginId, path).routePath;
+
+/** Panel navigation needs a named route; pluginRoutePath intentionally returns only the internal path. */
+export const pluginPageLocation = (pluginId: string, path?: string | null) => {
+  const { routePath, routeQuery } = normalizePluginRoute(pluginId, path);
+  return {
+    name: "plugin-app" as const,
+    params: { pluginId, pathMatch: routePath ? routePath.split("/") : [] },
+    query: routeQuery as LocationQueryRaw,
+  };
+};

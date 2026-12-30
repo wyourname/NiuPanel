@@ -16,7 +16,8 @@
       </div>
       <div class="text-sm font-bold text-default">该插件暂未适配移动端</div>
       <div class="max-w-[420px] text-[12px] leading-5 text-secondary">
-        插件清单未启用 <code class="font-mono">ui.display.mobile</code>，请在桌面工作区中打开。
+        插件清单未启用
+        <code class="font-mono">ui.display.mobile</code>，请在桌面工作区中打开。
       </div>
     </div>
 
@@ -29,7 +30,7 @@
       <div class="max-w-[520px] text-xs leading-5 text-muted">{{ error }}</div>
       <button
         type="button"
-        class="h-11 rounded-lg bg-primary px-4 text-xs font-bold text-white transition-opacity hover:opacity-90 md:h-auto md:py-2"
+        class="h-11 rounded-lg primary-fill px-4 text-xs font-bold transition-opacity hover:opacity-90 md:h-auto md:py-2"
         @click="mountPlugin"
       >
         重试
@@ -46,11 +47,21 @@
 
 <script setup lang="ts">
 import { ElMessage, ElMessageBox } from "element-plus";
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import {
+  computed,
+  nextTick,
+  onBeforeUnmount,
+  onMounted,
+  ref,
+  watch,
+} from "vue";
 import { useRoute, useRouter } from "vue-router";
 import request from "@/utils/request";
 import { resolvePluginAssetUrl } from "@/api/plugins";
-import { hasPluginAppPermissions, usePluginAppsStore } from "@/stores/pluginApps";
+import {
+  hasPluginAppPermissions,
+  usePluginAppsStore,
+} from "@/stores/pluginApps";
 import { useAppStore } from "@/stores/app";
 import { hasPermission } from "@/utils/permission";
 import type {
@@ -97,7 +108,10 @@ let routeListeners = new Set<NiuPanelPluginRouteListener>();
 
 const pluginId = computed(() => {
   const routePluginId = route.params.pluginId;
-  return props.pluginId ?? (Array.isArray(routePluginId) ? routePluginId[0] : routePluginId);
+  return (
+    props.pluginId ??
+    (Array.isArray(routePluginId) ? routePluginId[0] : routePluginId)
+  );
 });
 
 const pluginRoutePath = computed(() => {
@@ -121,7 +135,8 @@ const currentPluginApp = computed(() => {
 });
 
 const mobileUnsupported = computed(
-  () => appStore.isMobile && currentPluginApp.value?.ui.display.mobile === false,
+  () =>
+    appStore.isMobile && currentPluginApp.value?.ui.display.mobile === false,
 );
 
 const currentPluginRouteSnapshot = (): NiuPanelPluginRouteSnapshot => ({
@@ -158,11 +173,15 @@ const permissionForApiRequest = (method: string, path: string) => {
     return "compiler:run";
   }
   if (first === "tasks") {
-    if (method === "GET") return segments.length <= 1 ? "task:list" : "task:read";
+    if (method === "GET")
+      return segments.length <= 1 ? "task:list" : "task:read";
     if (method === "POST") {
       if (["run"].includes(segments[1])) return "task:run";
       if (["stop", "pause", "resume"].includes(segments[1])) return "task:stop";
-      if (["enable", "disable", "pin", "unpin", "settings"].includes(segments[1])) return "task:update";
+      if (
+        ["enable", "disable", "pin", "unpin", "settings"].includes(segments[1])
+      )
+        return "task:update";
       return "task:create";
     }
     if (method === "DELETE") return "task:delete";
@@ -179,7 +198,8 @@ const permissionForApiRequest = (method: string, path: string) => {
       return "var:list";
     }
     if (method === "POST") {
-      if (["toggle", "reorder", "batch-save"].includes(segments[1])) return "var:update";
+      if (["toggle", "reorder", "batch-save"].includes(segments[1]))
+        return "var:update";
       return "var:create";
     }
     if (method === "DELETE") return "var:delete";
@@ -188,7 +208,8 @@ const permissionForApiRequest = (method: string, path: string) => {
   if (first === "environments") {
     if (method === "GET") return "env:read";
     if (method === "POST") {
-      if (["python", "node"].includes(segments[1]) && segments.length === 2) return "env:create";
+      if (["python", "node"].includes(segments[1]) && segments.length === 2)
+        return "env:create";
       return "env:update";
     }
     if (method === "DELETE") return "env:delete";
@@ -213,7 +234,8 @@ const permissionForApiRequest = (method: string, path: string) => {
 };
 
 const apiMethodMatches = (methods: string[] | undefined, method: string) =>
-  !!methods?.length && methods.some((candidate) => {
+  !!methods?.length &&
+  methods.some((candidate) => {
     const normalized = candidate.trim().toUpperCase();
     return normalized === method;
   });
@@ -237,7 +259,10 @@ const pluginApiAllows = (
 ) => {
   const allow = app.ui.api?.allow ?? [];
   if (allow.length === 0) return false;
-  return allow.some((rule) => apiMethodMatches(rule.methods, method) && apiPathMatches(rule.path, path));
+  return allow.some(
+    (rule) =>
+      apiMethodMatches(rule.methods, method) && apiPathMatches(rule.path, path),
+  );
 };
 
 const ensurePluginApiPermission = (
@@ -298,7 +323,9 @@ async function* invokePluginActionStream<T>(
   input: unknown,
   options: NiuPanelPluginInvokeStreamOptions = {},
 ): AsyncIterable<NiuPanelPluginStreamFrame<T>> {
-  const declaredAction = (app.actions ?? []).find((candidate) => candidate.name === action);
+  const declaredAction = (app.actions ?? []).find(
+    (candidate) => candidate.name === action,
+  );
   if (!declaredAction) {
     throw new Error(`插件未声明可供 UI 调用的 Action：${action}`);
   }
@@ -327,10 +354,12 @@ async function* invokePluginActionStream<T>(
     },
   );
   if (!response.ok) {
-    const payload = await response.json().catch(() => null) as
-      | { message?: string }
-      | null;
-    throw new Error(payload?.message || `插件流式调用失败（HTTP ${response.status}）`);
+    const payload = (await response.json().catch(() => null)) as {
+      message?: string;
+    } | null;
+    throw new Error(
+      payload?.message || `插件流式调用失败（HTTP ${response.status}）`,
+    );
   }
   if (!response.body) {
     throw new Error("浏览器未提供插件流式响应体");
@@ -429,7 +458,11 @@ const createContext = (app: NiuPanelPluginApp): NiuPanelPluginContext => ({
       input?: unknown,
       options: NiuPanelPluginInvokeOptions = {},
     ): Promise<T> {
-      if (!(app.actions ?? []).some((declaredAction) => declaredAction.name === action)) {
+      if (
+        !(app.actions ?? []).some(
+          (declaredAction) => declaredAction.name === action,
+        )
+      ) {
         throw new Error(`插件未声明可供 UI 调用的 Action：${action}`);
       }
       const response = await request.post(
@@ -480,7 +513,9 @@ const createContext = (app: NiuPanelPluginApp): NiuPanelPluginContext => ({
           `/plugins/${encodeURIComponent(app.plugin_id)}/approval-grants`,
           { data: { session_id: sessionId } },
         );
-        return responsePayload<{ session_id: string; revoked: number }>(response);
+        return responsePayload<{ session_id: string; revoked: number }>(
+          response,
+        );
       },
       async enableYolo(sessionId, ttlSeconds) {
         const response = await request.post(
@@ -494,7 +529,9 @@ const createContext = (app: NiuPanelPluginApp): NiuPanelPluginContext => ({
           `/plugins/${encodeURIComponent(app.plugin_id)}/approval-grants`,
           { data: { session_id: sessionId } },
         );
-        return responsePayload<{ session_id: string; revoked: number }>(response);
+        return responsePayload<{ session_id: string; revoked: number }>(
+          response,
+        );
       },
     },
   },
@@ -567,11 +604,13 @@ const mountPlugin = async () => {
     const entryUrl = resolvePluginAssetUrl(app.ui.entry_url);
     const versionedUrl = `${entryUrl}${entryUrl.includes("?") ? "&" : "?"}v=${encodeURIComponent(app.version)}`;
     const developmentEntries = import.meta.env.DEV
-      ? (await import('virtual:niupanel-plugin-dev')).default
+      ? (await import("virtual:niupanel-plugin-dev")).default
       : {};
     const module = (await (Object.hasOwn(developmentEntries, id)
       ? developmentEntries[id]()
-      : import(/* @vite-ignore */ versionedUrl))) as { default?: NiuPanelPluginModule } & NiuPanelPluginModule;
+      : import(/* @vite-ignore */ versionedUrl))) as {
+      default?: NiuPanelPluginModule;
+    } & NiuPanelPluginModule;
     const pluginModule = (module.default ?? module) as NiuPanelPluginModule;
     if (typeof pluginModule.mount !== "function") {
       throw new Error("插件 UI 入口必须导出 mount(el, context)");
@@ -581,7 +620,10 @@ const mountPlugin = async () => {
     mountedContext = createContext(app);
     mountedPluginId = app.plugin_id;
     mountedEntrySignature = `${app.plugin_id}:${app.version}:${app.ui.entry_url}`;
-    mountedInstance = await pluginModule.mount(containerRef.value, mountedContext);
+    mountedInstance = await pluginModule.mount(
+      containerRef.value,
+      mountedContext,
+    );
   } catch (err) {
     error.value = err instanceof Error ? err.message : "未知错误";
   } finally {

@@ -27,18 +27,20 @@
           v-loading="loading"
           height="100%"
           style="width: 100%; --el-table-bg-color: transparent; --el-table-tr-bg-color: transparent;"
-          stripe
           class="modern-table"
         >
           <el-table-column
             prop="status"
             label="状态"
-            :width="appStore.isMobile ? 70 : 90"
+            :width="appStore.isMobile ? 76 : 96"
           >
             <template #default="{ row }">
-              <el-tag :type="getStatusType(row.status)" size="small" effect="plain" class="!border-none !bg-opacity-10">
+              <span
+                class="inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium"
+                :class="statusBadgeClass(row.status)"
+              >
                 {{ statusLabel(row.status) }}
-              </el-tag>
+              </span>
             </template>
           </el-table-column>
           <el-table-column
@@ -48,7 +50,7 @@
             show-overflow-tooltip
           >
             <template #default="{ row }">
-              <span class="text-xs font-medium text-[var(--editor-text)] opacity-90">{{ row.name }}</span>
+              <span class="text-[13px] font-medium text-default">{{ row.name }}</span>
             </template>
           </el-table-column>
           <el-table-column
@@ -89,8 +91,6 @@ import * as jobApi from "../../../../api/jobs";
 import { useAppStore } from "../../../../stores/app";
 import ResponsiveDialog from "../../../../components/common/ResponsiveDialog.vue";
 import type { Job } from "@/types";
-
-type TagType = "success" | "danger" | undefined;
 
 const props = withDefaults(
   defineProps<{
@@ -153,12 +153,10 @@ const handleCancelJob = async (job: Job) => {
 
 onUnmounted(() => { disposed = true; clearTimeout(timer); });
 
-const getStatusType = (status: string): TagType => {
-  return status === "Running"
-    ? undefined
-    : status === "Failed" || status === "Cancelled"
-      ? "danger"
-      : "success";
+const statusBadgeClass = (status: string) => {
+  if (status === "Running" || status === "Pending") return "accent-subtle";
+  if (status === "Failed" || status === "Cancelled") return "danger-subtle";
+  return "success-subtle";
 };
 useMobileBackCloseAction({ appStore: useAppStore(), visible, close: () => { visible.value = false; } });
 </script>

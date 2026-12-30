@@ -1,26 +1,35 @@
 <template>
   <div
     class="flex-1 overflow-y-auto custom-scrollbar transition-all duration-300"
-    :class="isMobile ? 'px-0 py-1' : 'px-2 py-2'"
-    :style="isMobile ? { paddingBottom: `calc(var(--mobile-dock-clearance) + ${selectedIds.length ? 128 : 16}px)` } : undefined"
+    :class="isMobile ? 'px-0 py-0' : 'px-2 py-2'"
+    :style="
+      isMobile
+        ? {
+            paddingBottom: `${selectedIds.length ? 128 : 16}px`,
+          }
+        : undefined
+    "
     @scroll.passive="handleScroll"
   >
     <div
       v-if="loading && variables.length === 0"
-      class="overflow-hidden rounded-sm border border-light bg-card"
+      class="overflow-hidden bg-card"
     >
       <el-skeleton v-for="i in 6" :key="i" animated :loading="true">
         <template #template>
           <div class="flex items-center gap-3 border-b border-light px-3 py-3">
-            <el-skeleton-item variant="circle" style="width: 18px; height: 18px" />
+            <el-skeleton-item
+              variant="circle"
+              style="width: 18px; height: 18px"
+            />
             <div class="min-w-0 flex-1">
               <el-skeleton-item variant="text" style="width: 28%" />
-              <el-skeleton-item variant="text" style="width: 70%; margin-top: 8px" />
+              <el-skeleton-item
+                variant="text"
+                style="width: 70%; margin-top: 8px"
+              />
             </div>
-            <el-skeleton-item
-              variant="text"
-              style="width: 24%; height: 24px"
-            />
+            <el-skeleton-item variant="text" style="width: 24%; height: 24px" />
           </div>
         </template>
       </el-skeleton>
@@ -28,22 +37,21 @@
 
     <div
       v-else-if="variables.length === 0"
-      class="h-full min-h-[320px] flex-col-center opacity-70 text-center"
+      class="h-full min-h-[280px] flex-col-center text-center"
     >
-      <div class="mb-4 h-12 w-12 rounded-md bg-soft text-primary flex-center">
-        <div class="i-ep-key text-2xl"></div>
+      <div class="mb-3 h-11 w-11 rounded-lg bg-subtle text-muted flex-center">
+        <div class="i-ep-key text-xl"></div>
       </div>
-      <h3 class="text-base font-semibold text-default">暂无变量</h3>
-      <p class="text-sm text-secondary mt-2">
-        {{ searchQuery ? "当前搜索没有命中结果" : "可以从右上角创建、导入，或切换变量作用域" }}
-      </p>
+      <h3 class="text-sm font-medium text-secondary">
+        {{ searchQuery ? "没有匹配的变量" : "还没有变量" }}
+      </h3>
     </div>
 
     <TransitionGroup
       v-else
       tag="div"
       name="list"
-      class="overflow-hidden rounded-sm border border-light bg-card"
+      class="overflow-hidden bg-card"
     >
       <VariableCard
         v-for="(row, index) in variables"
@@ -53,7 +61,15 @@
         :row="row"
         :search-query="searchQuery"
         :selected="selectedIds.includes(row.id)"
-        :task-names="getTaskNames(row.task_ids)"
+        :task-names="
+          getTaskNames(
+            row.task_ids?.length
+              ? row.task_ids
+              : row.scope_id
+                ? [row.scope_id]
+                : [],
+          )
+        "
         :touch-dragging="touchDragIndex === index"
         :value-loading="isValueLoading(row.id)"
         :value-visible="isValueVisible(row.id)"
@@ -82,10 +98,16 @@
     </div>
 
     <div
-      v-if="!hasMore && variables.length > 0"
-      class="text-center py-4 text-[11px] text-muted"
+      v-if="hasMore && variables.length > 0 && !loading"
+      class="py-3 text-center"
     >
-      已加载全部记录
+      <button
+        type="button"
+        class="collection-button"
+        @click="emit('load-more')"
+      >
+        加载更多变量
+      </button>
     </div>
   </div>
 </template>
@@ -130,7 +152,8 @@ const handleScroll = (event: Event) => {
   if (props.loading || !props.hasMore) return;
 
   const target = event.currentTarget as HTMLElement;
-  const remaining = target.scrollHeight - target.scrollTop - target.clientHeight;
+  const remaining =
+    target.scrollHeight - target.scrollTop - target.clientHeight;
   if (remaining <= 40) emit("load-more");
 };
 

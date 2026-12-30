@@ -1,6 +1,5 @@
 import { onMounted, onScopeDispose, ref, watch, type Ref } from "vue";
 import { useRoute } from "vue-router";
-import { ElMessage } from "element-plus";
 import { debounce } from "lodash-es";
 import * as variableApi from "../api/variable";
 import type { VariableSummary } from "@/types";
@@ -38,6 +37,9 @@ export function useVariablePageData({
   const currentPage = ref(1);
   const pageSize = ref(24);
   const hasMore = ref(true);
+  const total = ref(0);
+  const loadError = ref("");
+  let requestVersion = 0;
 
   const getScopedTaskId = () => {
     if (activeTab.value !== "Script") return null;
@@ -52,24 +54,29 @@ export function useVariablePageData({
     try {
       const res = await variableApi.getAllTasksSimple();
       tasks.value = res.data || [];
+    } catch {
+      // The variable list remains usable; unresolved task names fall back to IDs.
     } finally {
       tasksLoading.value = false;
     }
   };
 
   const loadData = async (isLoadMore = false) => {
-    if (loading.value) return;
+    if (isLoadMore && loading.value) return;
+    const version = ++requestVersion;
     const scopedTaskId = getScopedTaskId();
 
     if (!isLoadMore) {
       onReset?.();
       currentPage.value = 1;
       variables.value = [];
+      total.value = 0;
       hasMore.value = true;
       clearSelection();
     }
 
     loading.value = true;
+    loadError.value = "";
     try {
       const res = await variableApi.getVariables({
         scope: activeTab.value,
@@ -79,6 +86,8 @@ export function useVariablePageData({
         page_size: scopedTaskId ? 1000 : pageSize.value,
       });
 
+      if (version !== requestVersion) return;
+      total.value = res.data.total;
       const newItems = (res.data.items || []) as VariablePageRow[];
       variables.value = isLoadMore
         ? [...variables.value, ...newItems]
@@ -87,9 +96,10 @@ export function useVariablePageData({
       hasMore.value = variables.value.length < res.data.total;
       if (hasMore.value) currentPage.value++;
     } catch {
-      ElMessage.error("Load failed");
+      if (version === requestVersion)
+        loadError.value = "请检查连接后重试，现有变量不会被修改。";
     } finally {
-      loading.value = false;
+      if (version === requestVersion) loading.value = false;
     }
   };
 
@@ -99,6 +109,7 @@ export function useVariablePageData({
 
   onScopeDispose(() => {
     handleSearch.cancel();
+    ++requestVersion;
   });
 
   const loadMore = () => {
@@ -108,6 +119,7 @@ export function useVariablePageData({
   };
 
   const handleTabChange = () => {
+    handleSearch.cancel();
     haptics.impact();
     loadData();
   };
@@ -122,10 +134,8 @@ export function useVariablePageData({
   watch(
     () => route.query.q,
     (newQ) => {
-      if (typeof newQ === "string") {
-        searchQuery.value = newQ;
-        loadData();
-      }
+      searchQuery.value = typeof newQ === "string" ? newQ : "";
+      loadData();
     },
   );
 
@@ -154,6 +164,9 @@ export function useVariablePageData({
     loadData,
     loading,
     loadMore,
+    total,
+    loadError,
+    retryLoad: () => loadData(variables.value.length > 0),
     pageSize,
     searchQuery,
     tasks,

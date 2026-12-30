@@ -10,16 +10,12 @@
         @command="emit('detail-command', $event)"
         @toggle-search="emit('toggle-search')"
       />
-
-      <div
-        class="flex-1 overflow-hidden flex flex-col relative bg-base"
-      >
+      <div class="flex-1 overflow-hidden flex flex-col relative bg-base">
         <TaskLogSearchOverlay
           ref="searchOverlayRef"
           v-model:query="logSearchQueryValue"
           v-model:visible="showSearchValue"
         />
-
         <TaskDesktopDetailWorkspace
           ref="detailWorkspaceRef"
           v-model:script-content="scriptContentValue"
@@ -51,7 +47,6 @@
         />
       </div>
     </template>
-
     <TaskEmptyWorkspace v-else />
   </section>
 </template>
