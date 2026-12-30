@@ -1,17 +1,17 @@
 {
   "schema_version": 2,
   "channel": "preview",
-  "updated_at": "2026-10-06T08:29:31.680Z",
+  "updated_at": "2026-12-30T09:01:45.100Z",
   "release": {
-    "version": "0.8.6",
-    "tag": "v0.8.6",
-    "release_url": "https://github.com/wyourname/NiuPanel/releases/tag/v0.8.6",
-    "notes": "本次预发布包含 Core 0.8.6 与 Web 2.0.6，进入 preview 更新通道；正式通道继续使用 0.8.5。\n\n- Node.js 改为直接下载预构建二进制，SHA-256 校验后流式解压；pnpm 12 按需启动，依赖操作串行执行并降低下载、构建并发。安装器已在 128 MiB、无 Swap 的 Docker 容器中通过真实安装测试。\n- 优化环境与依赖管理布局、安装入口、镜像源设置和安装状态恢复。\n- 改善日志断线恢复、文件上传下载与移动端文件编辑体验。\n- 调整任务操作、移动端顶栏网络速率、标签布局及浅色模式状态栏。\n- Telegram 消息收发与通知接入插件，主程序移除内置 Bot 依赖。\n- 新增统一 Panel 发布入口，Core/Web 产物固定同一源码提交并校验后发布。\n\n兼容性：本版 Core 和 Docker 提供 AMD64、ARM64 产物；pnpm 12 不再提供 ARMv7 独立包。Node 官方预构建安装要求 Linux glibc。旧客户端若无法识别双架构更新索引，请更新 Docker 容器或手动更新 Core。\n\n验证记录：编译、Web 类型检查、组件版本与发布脚本测试通过。完整发布检查仍有文件行数超限，以及前端原始体积 18.06 MiB 超过 18 MiB 门槛，后续继续优化。",
+    "version": "0.8.7",
+    "tag": "v0.8.7",
+    "release_url": "https://github.com/wyourname/NiuPanel/releases/tag/v0.8.7",
+    "notes": "**Full Changelog**: https://github.com/wyourname/NiuPanel/compare/v0.8.6...v0.8.7",
     "launcher_protocol": 1,
     "core": {
-      "version": "0.8.6",
-      "tag": "Core-v0.8.6",
-      "release_url": "https://github.com/wyourname/NiuPanel/releases/tag/Core-v0.8.6",
+      "version": "0.8.7",
+      "tag": "Core-v0.8.7",
+      "release_url": "https://github.com/wyourname/NiuPanel/releases/tag/Core-v0.8.7",
       "notes": "",
       "launcher_protocol": 1,
       "api_contract": 1,
@@ -20,24 +20,24 @@
       "assets": {
         "x86_64": {
           "name": "niupanel_linux_x86_64.tar.gz",
-          "url": "https://github.com/wyourname/NiuPanel/releases/download/Core-v0.8.6/niupanel_linux_x86_64.tar.gz",
+          "url": "https://github.com/wyourname/NiuPanel/releases/download/Core-v0.8.7/niupanel_linux_x86_64.tar.gz",
           "target": "x86_64-unknown-linux-musl",
-          "sha256": "0485d58ef968597930edaa457ec83f61122983a21ed1c7a93a3739609043f400",
-          "size": 63062143
+          "sha256": "0b2262a67824cdf3a816b02c0914629bab9eda8ec6dd469b74d36d79f274e704",
+          "size": 63386276
         },
         "aarch64": {
           "name": "niupanel_linux_aarch64.tar.gz",
-          "url": "https://github.com/wyourname/NiuPanel/releases/download/Core-v0.8.6/niupanel_linux_aarch64.tar.gz",
+          "url": "https://github.com/wyourname/NiuPanel/releases/download/Core-v0.8.7/niupanel_linux_aarch64.tar.gz",
           "target": "aarch64-unknown-linux-musl",
-          "sha256": "07109eb68e17ea8c69db98befe058e9cd15e603aa7d6393b18fe456aca991055",
-          "size": 58602170
+          "sha256": "e96cb872373c314b81acd7fff554022c5b58da98f2fa0e3ad5f4e8751bfc4f1e",
+          "size": 59021236
         }
       }
     },
     "web": {
-      "version": "2.0.6",
-      "tag": "web-v2.0.6",
-      "release_url": "https://github.com/wyourname/NiuPanel/releases/tag/web-v2.0.6",
+      "version": "2.0.7",
+      "tag": "web-v2.0.7",
+      "release_url": "https://github.com/wyourname/NiuPanel/releases/tag/web-v2.0.7",
       "notes": "",
       "api_contract": 1,
       "core": {
@@ -45,10 +45,10 @@
         "max": null
       },
       "asset": {
-        "name": "niupanel_web_2.0.6.tar.gz",
-        "url": "https://github.com/wyourname/NiuPanel/releases/download/web-v2.0.6/niupanel_web_2.0.6.tar.gz",
-        "sha256": "067597e205edaf04fc80c1cba6c6349c444d5d5503960e36ce6c3a3e8002f393",
-        "size": 9678009
+        "name": "niupanel_web_2.0.7.tar.gz",
+        "url": "https://github.com/wyourname/NiuPanel/releases/download/web-v2.0.7/niupanel_web_2.0.7.tar.gz",
+        "sha256": "be5d25973e3075b341f52d4a7f7181549007ebc0f303b7e51c1d97eb2ce20535",
+        "size": 9491468
       }
     }
   }
