@@ -110,7 +110,7 @@ mod tests {
     };
     use rmcp::{
         ServerHandler,
-        model::{ServerCapabilities, ServerConfig},
+        model::{Implementation, ServerCapabilities, ServerConfig},
         transport::streamable_http_server::{
             StreamableHttpService, session::local::LocalSessionManager,
         },
@@ -125,6 +125,7 @@ mod tests {
     impl ServerHandler for TestMcpServer {
         fn get_info(&self) -> ServerConfig {
             ServerConfig::new(ServerCapabilities::builder().enable_tools().build())
+                .with_server_info(Implementation::new("niupanel", env!("CARGO_PKG_VERSION")))
         }
     }
 
@@ -137,7 +138,11 @@ mod tests {
         create_streamable_http_router::<(), _, _>(service)
     }
 
-    async fn post_raw(accept: Option<&str>, payload: Value) -> (StatusCode, String, Vec<u8>) {
+    async fn post_raw_with_headers(
+        accept: Option<&str>,
+        extra_headers: &[(&str, &str)],
+        payload: Value,
+    ) -> (StatusCode, String, Vec<u8>) {
         let mut builder = Request::builder()
             .method("POST")
             .uri("/mcp")
@@ -145,6 +150,9 @@ mod tests {
             .header(header::CONTENT_TYPE, "application/json");
         if let Some(accept) = accept {
             builder = builder.header(header::ACCEPT, accept);
+        }
+        for (name, value) in extra_headers {
+            builder = builder.header(*name, *value);
         }
         let request = builder
             .body(Body::from(payload.to_string()))
@@ -165,8 +173,17 @@ mod tests {
         (status, content_type, body)
     }
 
-    async fn post_jsonrpc(accept: Option<&str>, payload: Value) -> (StatusCode, String, Value) {
-        let (status, content_type, body) = post_raw(accept, payload).await;
+    async fn post_raw(accept: Option<&str>, payload: Value) -> (StatusCode, String, Vec<u8>) {
+        post_raw_with_headers(accept, &[], payload).await
+    }
+
+    async fn post_jsonrpc_with_headers(
+        accept: Option<&str>,
+        extra_headers: &[(&str, &str)],
+        payload: Value,
+    ) -> (StatusCode, String, Value) {
+        let (status, content_type, body) =
+            post_raw_with_headers(accept, extra_headers, payload).await;
         let json: Value = serde_json::from_slice(&body).unwrap_or_else(|err| {
             panic!(
                 "expected JSON body (status={status}, content_type={content_type}): {err}: {}",
@@ -174,6 +191,10 @@ mod tests {
             )
         });
         (status, content_type, json)
+    }
+
+    async fn post_jsonrpc(accept: Option<&str>, payload: Value) -> (StatusCode, String, Value) {
+        post_jsonrpc_with_headers(accept, &[], payload).await
     }
 
     fn initialize_payload() -> Value {
@@ -252,5 +273,88 @@ mod tests {
     async fn post_with_text_plain_accept_is_rejected() {
         let (status, _, _) = post_raw(Some("text/plain"), initialize_payload()).await;
         assert_eq!(status, StatusCode::NOT_ACCEPTABLE);
+    }
+
+    #[tokio::test]
+    async fn discover_and_tools_list_support_2026_07_28_stateless_clients() {
+        let meta = json!({
+            "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+            "io.modelcontextprotocol/clientInfo": {
+                "name": "dsh-mcp-client",
+                "version": "0.0.1"
+            },
+            "io.modelcontextprotocol/clientCapabilities": {}
+        });
+
+        let (status, content_type, body) = post_jsonrpc_with_headers(
+            Some("application/json, text/event-stream"),
+            &[
+                ("MCP-Protocol-Version", "2026-07-28"),
+                ("Mcp-Method", "server/discover"),
+            ],
+            json!({
+                "jsonrpc": "2.0",
+                "id": "server-discover-probe-1",
+                "method": "server/discover",
+                "params": { "_meta": meta }
+            }),
+        )
+        .await;
+
+        assert_eq!(status, StatusCode::OK, "body={body}");
+        assert!(
+            content_type.starts_with("application/json"),
+            "unexpected content-type: {content_type}"
+        );
+        assert_eq!(body["result"]["resultType"], "complete", "body={body}");
+        assert!(
+            body["result"]["supportedVersions"]
+                .as_array()
+                .is_some_and(|versions| versions.iter().any(|v| v == "2026-07-28")),
+            "body={body}"
+        );
+        assert!(body["result"]["ttlMs"].is_u64(), "body={body}");
+        assert!(
+            matches!(
+                body["result"]["cacheScope"].as_str(),
+                Some("private" | "public")
+            ),
+            "body={body}"
+        );
+        assert_eq!(
+            body["result"]["_meta"]["io.modelcontextprotocol/serverInfo"]["name"], "niupanel",
+            "body={body}"
+        );
+
+        let (status, content_type, body) = post_jsonrpc_with_headers(
+            Some("application/json, text/event-stream"),
+            &[
+                ("MCP-Protocol-Version", "2026-07-28"),
+                ("Mcp-Method", "tools/list"),
+            ],
+            json!({
+                "jsonrpc": "2.0",
+                "id": 1,
+                "method": "tools/list",
+                "params": { "_meta": meta }
+            }),
+        )
+        .await;
+
+        assert_eq!(status, StatusCode::OK, "body={body}");
+        assert!(
+            content_type.starts_with("application/json"),
+            "unexpected content-type: {content_type}"
+        );
+        assert_eq!(body["result"]["resultType"], "complete", "body={body}");
+        assert!(body["result"]["ttlMs"].is_u64(), "body={body}");
+        assert!(
+            matches!(
+                body["result"]["cacheScope"].as_str(),
+                Some("public" | "private")
+            ),
+            "body={body}"
+        );
+        assert!(body["result"]["tools"].is_array(), "body={body}");
     }
 }
