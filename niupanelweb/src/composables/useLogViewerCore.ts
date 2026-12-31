@@ -43,7 +43,15 @@ const CHUNK_SIZE = 128 * 1024;
 const escapeRegExp = (value: string) =>
   value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
-const normalizeLogLine = (line: string) => line.replace(/\r$/, "").trimEnd();
+const normalizeLogLine = (line: string) => {
+  if (!line.includes("\r")) return line.trimEnd();
+  const segments = line.split("\r");
+  for (let i = segments.length - 1; i >= 0; i -= 1) {
+    const trimmed = segments[i].trimEnd();
+    if (trimmed.length > 0) return trimmed;
+  }
+  return "";
+};
 
 const getHttpStatus = (error: unknown) => {
   if (typeof error !== "object" || error === null || !("response" in error)) {

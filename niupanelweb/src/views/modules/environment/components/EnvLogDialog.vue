@@ -8,6 +8,7 @@
     mobile-mode="fullscreen"
     destroy-on-close
     append-to-body
+    @opened="handleDialogOpened"
   >
     <template #header-actions>
       <button
@@ -25,7 +26,7 @@
     <div
       class="environment-log-shell flex h-full min-h-[420px] flex-col overflow-hidden bg-[var(--editor-bg)] md:h-[min(640px,72vh)]"
     >
-      <div class="relative min-h-0 flex-1 overflow-hidden">
+      <div class="relative flex min-h-0 flex-1 flex-col overflow-hidden">
         <LogViewer
           ref="logViewerRef"
           :is-mobile="isMobile"
@@ -93,12 +94,21 @@ const setSearch = (query: string, onlyShowMatches?: boolean) => {
   logViewerRef.value?.setSearch?.(query, onlyShowMatches);
 };
 
+const forceUpdate = () => {
+  logViewerRef.value?.forceUpdate?.();
+};
+
+const handleDialogOpened = () => {
+  forceUpdate();
+};
+
 const toggleWrap = () => {
   logViewerRef.value?.toggleWrap?.();
 };
 
 defineExpose({
   clear,
+  forceUpdate,
   init,
   reset,
   scrollToBottom,

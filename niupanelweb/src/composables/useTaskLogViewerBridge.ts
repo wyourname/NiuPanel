@@ -8,6 +8,9 @@ export function useTaskLogViewerBridge(
     clear: () => {
       logViewerRef.value?.clear?.();
     },
+    forceUpdate: () => {
+      logViewerRef.value?.forceUpdate?.();
+    },
     init: (loader) => {
       logViewerRef.value?.init?.(loader);
     },

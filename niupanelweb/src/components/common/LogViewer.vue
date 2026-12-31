@@ -14,12 +14,16 @@
     </transition>
 
     <!-- Log Scroller -->
-    <div class="flex-1 overflow-hidden relative">
+    <div
+      ref="scrollerContainerRef"
+      class="flex-1 min-h-0 overflow-hidden relative"
+    >
       <DynamicScroller
         ref="scrollerRef"
         :items="filteredChunks"
         :min-item-size="compact ? 20 : 24"
         :buffer="800"
+        flow-mode
         class="h-full custom-scrollbar"
         :class="compact ? '!px-1 !py-1' : '!px-1 py-2 md:!px-4'"
         key-field="id"
@@ -33,17 +37,12 @@
           ></div>
         </template>
         <template #default="{ item, index, active }">
-          <DynamicScrollerItem
-            :item="item"
-            :active="active"
-            :size-dependencies="[item.content, isWrap]"
-            :data-index="index"
-          >
+          <DynamicScrollerItem :item="item" :active="active" :data-index="index">
             <div
               class="flex w-full"
               :class="
                 isLogSystemMessage(item.content)
-                  ? 'justify-center my-3'
+                  ? 'justify-center py-3'
                   : 'justify-start'
               "
             >
@@ -71,7 +70,7 @@
               >
                 <div
                   v-html="renderLine(item.content)"
-                  class="opacity-90"
+                  class="min-h-5 opacity-90"
                 ></div>
               </div>
             </div>
@@ -146,11 +145,21 @@ const emit = defineEmits<{
   (event: "ui-event", payload: LogUiEvent): void;
 }>();
 
+const scrollerContainerRef = ref<HTMLElement | null>(null);
 const scrollerRef = ref<DynamicScrollerRef | null>(null);
 const topSentinelRef = ref<HTMLElement | null>(null);
 let observer: IntersectionObserver | null = null;
 
-const getScrollElement = () => scrollerRef.value?.$el ?? null;
+const getScrollElement = () =>
+  scrollerContainerRef.value?.querySelector<HTMLElement>(
+    ".vue-recycle-scroller",
+  ) ?? null;
+
+const forceUpdate = () => {
+  nextTick(() => {
+    scrollerRef.value?.forceUpdate?.();
+  });
+};
 
 const scrollToBottom = () => {
   nextTick(() => {
@@ -244,6 +253,7 @@ onUnmounted(() => {
 defineExpose({
   chunks,
   clear,
+  forceUpdate,
   write,
   writeln,
   reset,
