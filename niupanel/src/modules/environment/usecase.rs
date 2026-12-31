@@ -161,6 +161,7 @@ impl EnvironmentUseCase {
     ) -> Result<i32> {
         let job_id = EnvironmentService::uninstall_python_package(
             &self.db,
+            &self.settings,
             &self.task_manager,
             name.clone(),
             package.clone(),

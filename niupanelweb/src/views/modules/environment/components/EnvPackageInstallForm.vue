@@ -1,5 +1,9 @@
 <template>
-  <form class="dependency-install-form" aria-label="安装依赖" @submit.prevent="submit">
+  <form
+    class="dependency-install-form"
+    aria-label="安装依赖"
+    @submit.prevent="submit"
+  >
     <label class="sr-only" for="environment-package-list">安装依赖名称</label>
     <div class="dependency-install-controls">
       <el-input
@@ -8,10 +12,10 @@
         :model-value="packageText"
         :disabled="busy"
         type="textarea"
-        :rows="1"
+        :autosize="{ minRows: 1, maxRows: 4 }"
         resize="none"
         :placeholder="placeholder"
-        :title="`${help} ${scopeHint} Ctrl / ⌘ + Enter 安装。`"
+        :title="`${help} Ctrl / ⌘ + Enter 安装`"
         aria-describedby="environment-package-help environment-package-status"
         :aria-invalid="Boolean(validationError)"
         spellcheck="false"
@@ -22,23 +26,36 @@
         @keydown.ctrl.enter.prevent="submit"
         @keydown.meta.enter.prevent="submit"
       />
-      <ToolbarButton type="submit" variant="primary" class="dependency-install-submit !min-h-11 gap-2" :disabled="!canSubmit">
-        <template #icon>
-          <span :class="installing ? 'i-ep-loading animate-spin motion-reduce:animate-none' : 'i-ep-plus'" aria-hidden="true"></span>
-        </template>
-        {{ installing ? '提交中…' : packageCount ? `安装 ${packageCount} 个依赖` : '安装依赖' }}
-      </ToolbarButton>
+      <el-button
+        native-type="submit"
+        type="primary"
+        class="dependency-install-submit"
+        :loading="installing"
+        :disabled="!canSubmit"
+      >
+        <span v-if="!installing" class="i-ep-plus mr-1" aria-hidden="true" />
+        {{
+          installing
+            ? "提交中…"
+            : packageCount > 1
+              ? `安装 ${packageCount} 项`
+              : "安装"
+        }}
+      </el-button>
     </div>
-    <p id="environment-package-help" class="sr-only">{{ help }} {{ scopeHint }} Ctrl / ⌘ + Enter 安装。</p>
+    <p id="environment-package-help" class="sr-only">
+      {{ help }} Ctrl / ⌘ + Enter 安装。
+    </p>
     <p
       id="environment-package-status"
       :role="validationError ? 'alert' : 'status'"
-      :class="[
-        validationError ? 'mb-0 mt-1 break-words text-xs leading-5' : 'sr-only',
-        validationError ? 'text-rose-600 dark:text-rose-400' : 'text-secondary',
-      ]"
+      :class="
+        validationError
+          ? 'mb-0 mt-1.5 break-words text-xs leading-5 text-rose-600 dark:text-rose-400'
+          : 'sr-only'
+      "
     >
-      {{ validationError || (busy ? '当前操作完成后可继续安装，列表将自动刷新。' : packageCount ? `已识别 ${packageCount} 个依赖` : '') }}
+      {{ validationError || (packageCount ? `已识别 ${packageCount} 个依赖` : "") }}
     </p>
   </form>
 </template>
@@ -47,7 +64,6 @@
 import { computed, ref } from "vue";
 import type { Env } from "@/types";
 import type { InputInstance } from "element-plus";
-import ToolbarButton from "@/components/common/ToolbarButton.vue";
 
 const props = defineProps<{
   env?: Env | null;
@@ -67,31 +83,36 @@ const inputGuide = computed(() => {
   switch (props.env?.env_type) {
     case "node":
       return {
-        help: "空格或换行分隔，可用 @ 指定版本。",
-        placeholder: "包名，支持多行",
-        scopeHint: "同一 Node.js 版本的任务共用这些依赖。",
+        help: "空格或换行分隔，支持 @ 版本号。",
+        placeholder: "输入包名（如 axios dayjs），支持多行",
       };
     case "sh":
       return {
-        help: "填写 Linux 软件包名，空格或换行分隔。",
-        placeholder: "包名，支持多行",
-        scopeHint: "软件包将安装到当前 Linux 容器。",
+        help: "空格或换行分隔 Linux 软件包名。",
+        placeholder: "输入 apt 软件包名（如 curl jq），支持多行",
       };
     default:
       return {
-        help: "每行一个包，支持版本约束和 extras。",
-        placeholder: "包名，每行一个",
-        scopeHint: "依赖仅安装到当前 Python 虚拟环境。",
+        help: "每行一个包，支持版本约束。",
+        placeholder: "输入包名（如 requests==2.32.3），支持多行粘贴",
       };
   }
 });
+
 const help = computed(() => inputGuide.value.help);
 const placeholder = computed(() => inputGuide.value.placeholder);
-const scopeHint = computed(() => inputGuide.value.scopeHint);
-const canSubmit = computed(() => !props.busy && Boolean(props.env) && props.packageCount > 0 && !props.validationError);
+const canSubmit = computed(
+  () =>
+    !props.busy &&
+    Boolean(props.env) &&
+    props.packageCount > 0 &&
+    !props.validationError,
+);
+
 const submit = () => {
   if (canSubmit.value) emit("install");
 };
+
 const inputRef = ref<InputInstance>();
 defineExpose({
   focus: () => {
@@ -104,6 +125,7 @@ defineExpose({
 <style scoped>
 .dependency-install-form {
   min-width: 0;
+  width: 100%;
   flex: 1;
 }
 
@@ -120,31 +142,32 @@ defineExpose({
 
 .dependency-install-submit {
   flex-shrink: 0;
+  min-height: 36px;
+  padding-inline: 14px;
 }
 
 .dependency-install-input :deep(.el-textarea__inner) {
-  height: 44px;
-  min-height: 44px !important;
-  max-height: 44px;
-  overflow-y: auto;
-  padding: 0 12px;
+  min-height: 36px !important;
+  padding: 7px 11px;
   font-family: var(--font-mono);
-  font-size: 16px !important;
-  line-height: 42px;
-}
-
-.dependency-install-input :deep(.el-textarea__inner:focus) {
-  border-color: var(--el-color-primary);
-  box-shadow: var(--focus-ring) !important;
+  font-size: 13px !important;
+  line-height: 20px;
 }
 
 .dependency-install-input :deep(.el-textarea__inner[aria-invalid="true"]) {
   box-shadow: 0 0 0 1px var(--el-color-danger) inset !important;
 }
 
-@media (min-width: 769px) {
+@media (max-width: 768px) {
   .dependency-install-input :deep(.el-textarea__inner) {
-    font-size: 13px !important;
+    min-height: 44px !important;
+    padding: 10px 12px;
+    font-size: 15px !important;
+    line-height: 22px;
+  }
+
+  .dependency-install-submit {
+    min-height: 44px;
   }
 }
 </style>

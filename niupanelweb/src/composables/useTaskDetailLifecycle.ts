@@ -15,7 +15,6 @@ type UseTaskDetailLifecycleOptions = {
   logVisible: Ref<boolean>;
   resetLogArtifacts: () => void;
   selectedHistoryRunId: Ref<number | null>;
-  selectedTaskId: Ref<number | null>;
 };
 
 export function useTaskDetailLifecycle({
@@ -30,7 +29,6 @@ export function useTaskDetailLifecycle({
   logVisible,
   resetLogArtifacts,
   selectedHistoryRunId,
-  selectedTaskId,
 }: UseTaskDetailLifecycleOptions) {
   const appStore = useAppStore();
 
@@ -77,14 +75,21 @@ export function useTaskDetailLifecycle({
     }
   });
 
-  watch(selectedTaskId, (newId) => {
-    if (!newId) return;
+  watch(
+    () => currentTask.value?.id,
+    (newId) => {
+      if (!newId) {
+        closeLogStream();
+        resetLogArtifacts();
+        return;
+      }
 
-    resetLogArtifacts();
-    if (activeDetailTab.value === "log") {
-      loadLogWorkspace(newId);
-    } else if (activeDetailTab.value === "script") {
-      loadScriptContent();
-    }
-  });
+      resetLogArtifacts();
+      if (activeDetailTab.value === "log") {
+        loadLogWorkspace(newId);
+      } else if (activeDetailTab.value === "script") {
+        loadScriptContent();
+      }
+    },
+  );
 }

@@ -5,12 +5,6 @@
     :tasks="tasksToShare"
   />
 
-  <TaskWizardDialog
-    v-model:visible="wizardVisibleValue"
-    :task="editingTask"
-    @success="emit('wizard-success')"
-  />
-
   <TaskMobileVariableDrawer
     v-if="isMobile"
     v-model:visible="variableEditorVisibleValue"
@@ -46,13 +40,6 @@
     @save="emit('save-cron')"
   />
 
-  <TaskQuickCreateDialog
-    v-model:visible="quickCreateVisibleValue"
-    v-model:url="quickCreateUrlValue"
-    :creating="quickCreating"
-    @submit="emit('submit-quick-create', $event)"
-  />
-
   <TaskHistoryLogDialog
     v-model:visible="historyLogVisibleValue"
     :content="historyLogContent"
@@ -69,11 +56,7 @@
 
 <script setup lang="ts">
 import { computed } from "vue";
-import type {
-  Task,
-  TaskRandomConfig,
-} from "@/types";
-import type { TaskWizardInitialData } from "../../composables/useTaskWizardData";
+import type { Task, TaskRandomConfig } from "@/types";
 import type {
   TaskEditorOptions,
   TaskMobileScriptEditorCommand,
@@ -84,8 +67,6 @@ import TaskCronEditorDialog from "./TaskCronEditorDialog.vue";
 import TaskHistoryLogDialog from "./TaskHistoryLogDialog.vue";
 import TaskMobileScriptDrawer from "./TaskMobileScriptDrawer.vue";
 import TaskMobileVariableDrawer from "./TaskMobileVariableDrawer.vue";
-import TaskQuickCreateDialog from "./TaskQuickCreateDialog.vue";
-import TaskWizardDialog from "./TaskWizardDialog.vue";
 
 const props = defineProps<{
   cronEditVisible: boolean;
@@ -95,7 +76,6 @@ const props = defineProps<{
   currentTaskForVariables: number | null;
   dialogEditorLanguage: string;
   dialogEditorOptions: TaskEditorOptions;
-  editingTask: TaskWizardInitialData | null;
   editorWordWrap: boolean;
   enableRandom: boolean;
   expandLogQr: boolean;
@@ -105,9 +85,6 @@ const props = defineProps<{
   historyLogVisible: boolean;
   isMobile: boolean;
   logQrCodeData: string | null;
-  quickCreateUrl: string;
-  quickCreateVisible: boolean;
-  quickCreating: boolean;
   randomConfig: TaskRandomConfig;
   scriptEditorContent: string;
   scriptEditorLoading: boolean;
@@ -116,43 +93,38 @@ const props = defineProps<{
   shareVisible: boolean;
   tasksToShare: Task[];
   variableEditorVisible: boolean;
-  wizardVisible: boolean;
 }>();
 
 const emit = defineEmits<{
   (event: "save-cron"): void;
   (event: "script-drawer-close"): void;
-  (event: "script-editor-command", command: TaskMobileScriptEditorCommand): void;
+  (
+    event: "script-editor-command",
+    command: TaskMobileScriptEditorCommand,
+  ): void;
   (event: "script-editor-mount", editor: TaskScriptEditorRef): void;
   (event: "script-opened"): void;
   (event: "script-request-close"): void;
   (event: "script-save"): void;
-  (event: "submit-quick-create", url: string): void;
   (event: "toggle-word-wrap"): void;
   (event: "update:cronEditVisible", visible: boolean): void;
   (event: "update:cronInput", cron: string): void;
   (event: "update:enableRandom", enabled: boolean): void;
   (event: "update:expandLogQr", visible: boolean): void;
   (event: "update:historyLogVisible", visible: boolean): void;
-  (event: "update:quickCreateUrl", url: string): void;
-  (event: "update:quickCreateVisible", visible: boolean): void;
   (event: "update:randomConfig", value: TaskRandomConfig): void;
   (event: "update:scriptEditorContent", content: string): void;
   (event: "update:scriptEditorVisible", visible: boolean): void;
   (event: "update:shareVisible", visible: boolean): void;
   (event: "update:variableEditorVisible", visible: boolean): void;
-  (event: "update:wizardVisible", visible: boolean): void;
   (event: "variable-success"): void;
-  (event: "wizard-success"): void;
 }>();
 
-const model = <T,>(
-  get: () => T,
-  update: (value: T) => void,
-) => computed({
-  get,
-  set: update,
-});
+const model = <T,>(get: () => T, update: (value: T) => void) =>
+  computed({
+    get,
+    set: update,
+  });
 
 const cronEditVisibleValue = model(
   () => props.cronEditVisible,
@@ -174,14 +146,6 @@ const historyLogVisibleValue = model(
   () => props.historyLogVisible,
   (value) => emit("update:historyLogVisible", value),
 );
-const quickCreateUrlValue = model(
-  () => props.quickCreateUrl,
-  (value) => emit("update:quickCreateUrl", value),
-);
-const quickCreateVisibleValue = model(
-  () => props.quickCreateVisible,
-  (value) => emit("update:quickCreateVisible", value),
-);
 const randomConfigValue = model(
   () => props.randomConfig,
   (value) => emit("update:randomConfig", value),
@@ -201,9 +165,5 @@ const shareVisibleValue = model(
 const variableEditorVisibleValue = model(
   () => props.variableEditorVisible,
   (value) => emit("update:variableEditorVisible", value),
-);
-const wizardVisibleValue = model(
-  () => props.wizardVisible,
-  (value) => emit("update:wizardVisible", value),
 );
 </script>

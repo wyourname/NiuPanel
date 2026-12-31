@@ -1,6 +1,8 @@
 import { computed, nextTick, ref, watch, type Ref } from "vue";
+import { useAppStore } from "@/stores/app";
+import { useUserStore } from "@/stores/user";
+import { useWorkspaceStore } from "@/stores/workspace";
 import { useRouter } from "vue-router";
-import { storageKey as makeStorageKey } from "@/utils/storage";
 import { commandItems, navItems } from "./staticItems";
 import type { PaletteItem } from "./types";
 
@@ -31,6 +33,9 @@ export function useCommandPaletteController({
   visible,
 }: UseCommandPaletteControllerOptions) {
   const router = useRouter();
+  const app = useAppStore();
+  const user = useUserStore();
+  const workspace = useWorkspaceStore();
   const searchQuery = ref("");
   const activeIndex = ref(0);
 
@@ -49,19 +54,16 @@ export function useCommandPaletteController({
     ].slice(0, 12);
   });
 
-  watch(
-    visible,
-    (newVal) => {
-      if (newVal) {
-        searchQuery.value = "";
-        activeIndex.value = 0;
-        void loadPaletteData();
-        void nextTick(() => {
-          focusSearchInput();
-        });
-      }
-    },
-  );
+  watch(visible, (newVal) => {
+    if (newVal) {
+      searchQuery.value = "";
+      activeIndex.value = 0;
+      void loadPaletteData();
+      void nextTick(() => {
+        focusSearchInput();
+      });
+    }
+  });
 
   watch(searchQuery, () => {
     activeIndex.value = 0;
@@ -79,14 +81,24 @@ export function useCommandPaletteController({
     }
   };
 
-  const runCommand = (item: PaletteItem) => {
+  const runCommand = async (item: PaletteItem) => {
     if (item.action === "logout") {
-      localStorage.removeItem(makeStorageKey("user_info"));
-      void router.push("/login");
+      if (!(await workspace.requestCloseAll())) return;
+      await user.logout();
+      await router.replace("/login");
     } else if (item.action === "refresh") {
       window.location.reload();
     } else if (item.action === "toggle_theme") {
-      document.documentElement.classList.toggle("dark");
+      app.toggleDark();
+    } else if (item.action === "import_task_url") {
+      const route = router.currentRoute.value;
+      await router.push({
+        name: "tasks",
+        query: {
+          ...(route.name === "tasks" ? route.query : {}),
+          action: "import",
+        },
+      });
     }
   };
 

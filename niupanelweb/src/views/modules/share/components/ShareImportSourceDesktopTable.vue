@@ -1,6 +1,7 @@
 <template>
   <el-table
     :data="groups"
+    empty-text="暂无分享源"
     class="w-full h-full"
     header-cell-class-name="!bg-base/30 !text-muted text-[11px] font-bold"
   >

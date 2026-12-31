@@ -1,10 +1,7 @@
 import { computed, onMounted, reactive, ref } from "vue";
 import { ElMessage, ElMessageBox } from "element-plus";
 import { useRouter } from "vue-router";
-import {
-  createUploadFormData,
-  type UploadFormEntry,
-} from "@/api/upload";
+import { createUploadFormData, type UploadFormEntry } from "@/api/upload";
 import {
   checkPluginMarketUpdates,
   commitPluginUploadSession,
@@ -31,6 +28,7 @@ import { useUploadTransfer } from "@/composables/useUploadTransfer";
 import { formatFileSize } from "@/utils/format";
 import { useAppStore } from "@/stores/app";
 import { primaryPluginRoute, usePluginAppsStore } from "@/stores/pluginApps";
+import { pluginPageLocation } from "@/utils/pluginRoutes";
 import { usePluginThemesStore } from "@/stores/pluginThemes";
 import { useWorkspaceStore } from "@/stores/workspace";
 import type {
@@ -69,6 +67,7 @@ export function useExtensionManager() {
   const searchQuery = ref("");
   const statusFilter = ref<"all" | PluginStatus>("all");
   const loading = ref(false);
+  const loadError = ref("");
   const busyPlugin = ref("");
   const installedPluginRecords = ref<PluginRecord[]>([]);
   const pluginHealth = ref<PluginHealthReport[]>([]);
@@ -131,8 +130,6 @@ export function useExtensionManager() {
     marketVisiblePlugins,
     marketVisibleUpdates,
     enabledCount,
-    appCount,
-    themeCount,
     themeSwatches,
     healthByPlugin,
     pluginHealthReport,
@@ -164,12 +161,20 @@ export function useExtensionManager() {
     const response = await listPluginMarketSources();
     market.sources = response.data;
     if (!market.sources.some((source) => source.url === market.selectedUrl)) {
-      market.selectedUrl = market.sources.find((source) => source.enabled)?.url ?? market.sources[0]?.url ?? "";
+      market.selectedUrl =
+        market.sources.find((source) => source.enabled)?.url ??
+        market.sources[0]?.url ??
+        "";
     }
   };
 
   const loadAll = async () => {
-    await Promise.all([loadPlugins(), loadMarketSources()]);
+    loadError.value = "";
+    try {
+      await Promise.all([loadPlugins(), loadMarketSources()]);
+    } catch {
+      loadError.value = "扩展信息未能完整加载，请检查连接后重试。";
+    }
   };
 
   const addMarketSource = () => {
@@ -192,7 +197,9 @@ export function useExtensionManager() {
   const saveMarketSources = async () => {
     market.sourcesSaving = true;
     try {
-      const response = await updatePluginMarketSources({ sources: market.sources });
+      const response = await updatePluginMarketSources({
+        sources: market.sources,
+      });
       market.sources = response.data;
       marketSourcesDialogVisible.value = false;
       await loadMarketSources();
@@ -224,9 +231,10 @@ export function useExtensionManager() {
   };
 
   const installedVersion = (entry: PluginMarketEntry) => {
-    return allPlugins.value.find(
-      (item) => item.record.manifest.id === entry.id,
-    )?.record.manifest.version ?? "";
+    return (
+      allPlugins.value.find((item) => item.record.manifest.id === entry.id)
+        ?.record.manifest.version ?? ""
+    );
   };
 
   const resolveImpactPreview = (confirmed: boolean) => {
@@ -347,7 +355,8 @@ export function useExtensionManager() {
       uploadSessionToken.value = "";
       return true;
     } catch (error) {
-      const status = (error as { response?: { status?: number } }).response?.status;
+      const status = (error as { response?: { status?: number } }).response
+        ?.status;
       if (status === 404) {
         ElMessage.warning("上传会话已过期，请重新选择安装包");
       }
@@ -369,20 +378,28 @@ export function useExtensionManager() {
       let completed = true;
       if (installDialog.operation === "install") {
         if (installDialog.method === "path") {
-          const payload = { source_path: installDialog.sourcePath.trim(), enable: installDialog.enable };
+          const payload = {
+            source_path: installDialog.sourcePath.trim(),
+            enable: installDialog.enable,
+          };
           const preview = await previewInstallPlugin(payload);
           if (!(await confirmPreview(preview.data))) return;
           await installPlugin(payload);
         } else completed = await submitUploadedPlugin();
       } else if (installDialog.method === "path") {
         const payload = { source_path: installDialog.sourcePath.trim() };
-        const preview = await previewUpdatePlugin(installDialog.pluginId, payload);
+        const preview = await previewUpdatePlugin(
+          installDialog.pluginId,
+          payload,
+        );
         if (!(await confirmPreview(preview.data))) return;
         await updatePlugin(installDialog.pluginId, payload);
       } else completed = await submitUploadedPlugin();
       if (!completed) return;
       installDialog.visible = false;
-      ElMessage.success(installDialog.operation === "install" ? "扩展已安装" : "扩展已更新");
+      ElMessage.success(
+        installDialog.operation === "install" ? "扩展已安装" : "扩展已更新",
+      );
       await loadPlugins();
     } finally {
       installDialog.submitting = false;
@@ -400,11 +417,15 @@ export function useExtensionManager() {
     }
   };
   const removePlugin = async (item: ManagedPlugin) => {
-    await ElMessageBox.confirm(`确认卸载 ${item.record.manifest.name}？`, "卸载扩展", {
-      type: "warning",
-      confirmButtonText: "卸载",
-      cancelButtonText: "取消",
-    });
+    await ElMessageBox.confirm(
+      `确认卸载 ${item.record.manifest.name}？`,
+      "卸载扩展",
+      {
+        type: "warning",
+        confirmButtonText: "卸载",
+        cancelButtonText: "取消",
+      },
+    );
     await uninstallPlugin(item.record.manifest.id);
     ElMessage.success("扩展已卸载");
     await loadPlugins();
@@ -424,7 +445,9 @@ export function useExtensionManager() {
       versions: [],
     });
     try {
-      historyDialog.versions = (await listPluginVersions(item.record.manifest.id)).data;
+      historyDialog.versions = (
+        await listPluginVersions(item.record.manifest.id)
+      ).data;
     } finally {
       historyDialog.loading = false;
     }
@@ -441,7 +464,10 @@ export function useExtensionManager() {
     await loadPlugins();
   };
 
-  const installFromMarket = async (entry: PluginMarketEntry, sourceUrl = market.selectedUrl) => {
+  const installFromMarket = async (
+    entry: PluginMarketEntry,
+    sourceUrl = market.selectedUrl,
+  ) => {
     if (!sourceUrl) {
       ElMessage.warning("请选择发布源");
       return;
@@ -457,32 +483,93 @@ export function useExtensionManager() {
   };
 
   const openPluginApp = async (item: ManagedPlugin) => {
-    await pluginApps.loadApps({ force: true });
+    try {
+      await pluginApps.loadApps({ force: true });
+    } catch {
+      ElMessage.error("应用入口暂时不可用，请刷新扩展后重试");
+      return;
+    }
     const app = pluginApps.getApp(item.record.manifest.id);
     if (!app) {
       ElMessage.warning("该扩展没有可用的应用入口");
       return;
     }
-    if (appStore.isMobile) await router.push(primaryPluginRoute(app)?.path ?? `/plugins/${app.plugin_id}`);
-    else workspace.openPluginAppWindow(app);
+    await router.push(
+      pluginPageLocation(app.plugin_id, primaryPluginRoute(app)?.path || "/"),
+    );
   };
-
 
   onMounted(loadAll);
 
   return {
-    views, installMethodOptions, router, appStore, workspace, pluginApps, pluginThemes, activeView,
-    searchQuery, statusFilter, loading, busyPlugin, installedPluginRecords, pluginHealth, marketSourcesDialogVisible, market,
-    installDialog, historyDialog, impactDialog, allPlugins, capabilityLabel, visibleCapabilities, normalizedSearch, visiblePlugins, marketVisiblePlugins,
-    marketVisibleUpdates, enabledCount, appCount, themeCount, themeSwatches, healthByPlugin, pluginHealthReport, pluginIcon,
-    marketIcon, marketEntryIsSigned, healthText, healthTone, formatTime, loadPlugins, loadMarketSources, loadAll, addMarketSource,
-    removeMarketSource, saveMarketSources, loadMarket, checkMarketUpdates, installedVersion, confirmPreview, resolveImpactPreview, handleImpactDialogVisible, openInstall,
-    openUpdate, handleInstallFile, uploadForm, submitInstallDialog, togglePlugin, removePlugin, handlePluginCommand, openHistory,
-    rollbackVersion, installFromMarket, openPluginApp,
+    views,
+    installMethodOptions,
+    router,
+    appStore,
+    workspace,
+    pluginApps,
+    pluginThemes,
+    activeView,
+    searchQuery,
+    statusFilter,
+    loading,
+    loadError,
+    busyPlugin,
+    installedPluginRecords,
+    pluginHealth,
+    marketSourcesDialogVisible,
+    market,
+    installDialog,
+    historyDialog,
+    impactDialog,
+    allPlugins,
+    capabilityLabel,
+    visibleCapabilities,
+    normalizedSearch,
+    visiblePlugins,
+    marketVisiblePlugins,
+    marketVisibleUpdates,
+    enabledCount,
+    themeSwatches,
+    healthByPlugin,
+    pluginHealthReport,
+    pluginIcon,
+    marketIcon,
+    marketEntryIsSigned,
+    healthText,
+    healthTone,
+    formatTime,
+    loadPlugins,
+    loadMarketSources,
+    loadAll,
+    addMarketSource,
+    removeMarketSource,
+    saveMarketSources,
+    loadMarket,
+    checkMarketUpdates,
+    installedVersion,
+    confirmPreview,
+    resolveImpactPreview,
+    handleImpactDialogVisible,
+    openInstall,
+    openUpdate,
+    handleInstallFile,
+    uploadForm,
+    submitInstallDialog,
+    togglePlugin,
+    removePlugin,
+    handlePluginCommand,
+    openHistory,
+    rollbackVersion,
+    installFromMarket,
+    openPluginApp,
     uploading: uploadTransfer.uploading,
     uploadProgress: uploadTransfer.progress,
     uploadLoadedBytes: uploadTransfer.loadedBytes,
     uploadTotalBytes: uploadTransfer.totalBytes,
-    formatFileSize, cancelPluginUpload, closeInstallDialog, handleInstallDialogVisible,
+    formatFileSize,
+    cancelPluginUpload,
+    closeInstallDialog,
+    handleInstallDialogVisible,
   };
 }

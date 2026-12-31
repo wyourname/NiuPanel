@@ -51,9 +51,9 @@ export function useTaskCardPresentation(task: Ref<Task>) {
 
   const statusText = computed(() => {
     const map: Record<string, string> = {
-      Idle: "待运行",
-      Running: "执行中",
-      Paused: "暂停",
+      Idle: "未运行",
+      Running: "运行中",
+      Paused: "已暂停",
       Stopped: "已停止",
       Failed: "失败",
       Pending: "队列中",
@@ -74,20 +74,37 @@ export function useTaskCardPresentation(task: Ref<Task>) {
       const fields = task.value.cron_schedule.trim().split(/\s+/);
       const values = fields.length === 6 ? fields.slice(1) : fields;
       const [minute, hour, day, month, weekday] = values;
-      const time = /^\d+$/.test(hour ?? "") && /^\d+$/.test(minute ?? "")
-        ? `${hour.padStart(2, "0")}:${minute.padStart(2, "0")}`
-        : "";
+      const time =
+        /^\d+$/.test(hour ?? "") && /^\d+$/.test(minute ?? "")
+          ? `${hour.padStart(2, "0")}:${minute.padStart(2, "0")}`
+          : "";
 
-      if (minute?.startsWith("*/") && hour === "*") return `每 ${minute.slice(2)} 分钟`;
-      if (time && day === "*" && month === "*" && ["1-5", "MON-FRI"].includes(weekday?.toUpperCase() ?? "")) {
+      if (minute?.startsWith("*/") && hour === "*")
+        return `每 ${minute.slice(2)} 分钟`;
+      if (
+        time &&
+        day === "*" &&
+        month === "*" &&
+        ["1-5", "MON-FRI"].includes(weekday?.toUpperCase() ?? "")
+      ) {
         return `工作日 ${time}`;
       }
-      if (time && day === "*" && month === "*" && weekday === "*") return `每天 ${time}`;
+      if (time && day === "*" && month === "*" && weekday === "*")
+        return `每天 ${time}`;
       if (time && day === "*" && month === "*" && /^\d$/.test(weekday ?? "")) {
-        const weekdayLabels = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"];
+        const weekdayLabels = [
+          "周日",
+          "周一",
+          "周二",
+          "周三",
+          "周四",
+          "周五",
+          "周六",
+        ];
         return `每${weekdayLabels[Number(weekday)]} ${time}`;
       }
-      if (time && /^\d+$/.test(day ?? "") && month === "*") return `每月 ${day} 日 ${time}`;
+      if (time && /^\d+$/.test(day ?? "") && month === "*")
+        return `每月 ${day} 日 ${time}`;
       return "按计划运行";
     }
 
@@ -137,7 +154,12 @@ export function useTaskCardPresentation(task: Ref<Task>) {
   });
 
   const environmentLabel = computed(() => {
-    const type = task.value.env_type === "sh" ? "Shell" : task.value.env_type === "node" ? "Node.js" : "Python";
+    const type =
+      task.value.env_type === "sh"
+        ? "Shell"
+        : task.value.env_type === "node"
+          ? "Node.js"
+          : "Python";
     return task.value.env_version ? `${type} ${task.value.env_version}` : type;
   });
 
@@ -151,7 +173,8 @@ export function useTaskCardPresentation(task: Ref<Task>) {
   const primaryActionIcon = computed(() => {
     if (task.value.status === "Running") return "i-ep-document";
     if (task.value.status === "Failed") return "i-ep-refresh-right";
-    if (task.value.status === "Paused" || !task.value.enabled) return "i-ep-view";
+    if (task.value.status === "Paused" || !task.value.enabled)
+      return "i-ep-view";
     return "i-ep-video-play";
   });
 

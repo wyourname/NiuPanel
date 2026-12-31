@@ -1,7 +1,7 @@
 <template>
-  <div class="full relative flex bg-white dark:bg-[#0e1621]">
+  <div class="task-log-workspace full relative flex">
     <div
-      class="flex-1 relative flex flex-col h-full overflow-hidden bg-white dark:bg-[#0e1621]"
+      class="task-log-output flex-1 relative flex flex-col h-full overflow-hidden"
     >
       <div
         v-if="selectedRunId"
@@ -18,24 +18,7 @@
       />
 
       <div
-        class="absolute right-[70px] top-6 bottom-[80px] w-[160px] pointer-events-none z-30 flex flex-col justify-start"
-      >
-        <TaskRunTimeline
-          :runs="runs"
-          :selected-run-id="selectedRunId"
-          :loading="timelineLoading"
-          :page="timelinePage"
-          :has-more="timelineHasMore"
-          :task-status="taskStatus"
-          variant="desktop"
-          @load-more="emit('load-more')"
-          @refresh="emit('refresh')"
-          @select="emit('select', $event)"
-        />
-      </div>
-
-      <div
-        class="absolute top-6 right-[260px] z-20 flex flex-col gap-4 pointer-events-none"
+        class="absolute top-6 right-5 z-20 flex flex-col gap-4 pointer-events-none"
       >
         <transition name="el-zoom-in-center">
           <div
@@ -47,7 +30,7 @@
               :percentage="logProgressValue"
               :width="70"
               :stroke-width="6"
-              color="#3b82f6"
+              color="var(--brand-primary)"
             />
           </div>
         </transition>
@@ -65,6 +48,20 @@
         </transition>
       </div>
     </div>
+    <aside class="task-log-history" aria-label="运行记录">
+      <TaskRunTimeline
+        :runs="runs"
+        :selected-run-id="selectedRunId"
+        :loading="timelineLoading"
+        :page="timelinePage"
+        :has-more="timelineHasMore"
+        :task-status="taskStatus"
+        variant="desktop"
+        @load-more="emit('load-more')"
+        @refresh="emit('refresh')"
+        @select="emit('select', $event)"
+      />
+    </aside>
   </div>
 </template>
 
@@ -104,3 +101,24 @@ const logViewerBridge = useTaskLogViewerBridge(logViewerRef);
 
 defineExpose(logViewerBridge);
 </script>
+
+<style scoped>
+.task-log-workspace,
+.task-log-output {
+  min-width: 0;
+  background: var(--bg-card);
+}
+.task-log-history {
+  display: flex;
+  flex: 0 0 clamp(140px, 22%, 190px);
+  min-width: 0;
+  min-height: 0;
+  padding: 20px 14px;
+  border-left: 1px solid var(--border-light);
+  background: var(--bg-subtle);
+}
+.task-log-history :deep(> div) {
+  min-width: 0;
+  width: 100%;
+}
+</style>

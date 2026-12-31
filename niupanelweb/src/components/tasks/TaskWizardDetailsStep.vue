@@ -1,156 +1,118 @@
 <template>
-  <div class="flex flex-col gap-6">
-    <el-form ref="formRef" :model="form" :rules="rules" label-position="top">
-      <div class="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-2">
-        <el-form-item prop="name" label="任务名称">
-          <el-input v-model="form.name" placeholder="例如：每日签到脚本" class="modern-input" />
-        </el-form-item>
-        <el-form-item label="后续任务">
-          <el-select
-            v-model="form.trigger_next_tasks"
-            placeholder="成功后自动触发后续任务 (可选)"
-            class="w-full modern-input"
-            multiple
-            filterable
-            collapse-tags
-            collapse-tags-tooltip
-          >
-            <template #default>
-              <el-option
-                v-for="item in allTasks"
-                :key="item.id"
-                :label="item.name"
-                :value="item.id"
-                :disabled="item.id === initialTaskId"
-              >
-                <span class="float-left font-bold text-xs">{{ item.name }}</span>
-                <span class="float-right text-muted text-xs font-mono">#{{ item.id }}</span>
-              </el-option>
-            </template>
-          </el-select>
-        </el-form-item>
-      </div>
+  <div class="task-config-fields">
+    <el-form
+      ref="formRef"
+      :model="form"
+      :rules="rules"
+      label-position="top"
+      @submit.prevent
+    >
+      <el-form-item prop="name" label="任务名称">
+        <el-input
+          v-model="form.name"
+          aria-label="任务名称"
+          placeholder="例如：每日签到脚本"
+        />
+      </el-form-item>
 
-      <section class="mt-2 space-y-4 rounded-md border border-light bg-soft/50 p-4">
-        <!-- Header: Strategy Selection & Status -->
-        <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-          <div class="flex flex-wrap items-center gap-4">
-            <el-radio v-model="form.enableRandom" :value="false" class="!mr-0">
-              <span class="text-xs font-bold text-default">常规定时</span>
-            </el-radio>
-            <el-radio v-model="form.enableRandom" :value="true" class="!mr-0">
-              <span class="text-xs font-bold text-default">随机执行</span>
-            </el-radio>
-          </div>
-
-          <div
-            v-if="!form.enableRandom && form.cron_schedule"
-            class="break-words rounded border border-light bg-base px-2 py-0.5 text-xs font-medium text-muted"
-            :class="!cronValid ? '!text-rose-500 !border-rose-500/20' : ''"
+      <section class="task-plan-fields" :aria-labelledby="`${sectionId}-plan`">
+        <h3 :id="`${sectionId}-plan`" class="composer-field-label">执行方式</h3>
+        <div
+          class="segmented-tabs segmented-tabs--full"
+          role="radiogroup"
+          aria-label="执行方式"
+        >
+          <button
+            v-for="mode in scheduleOptions"
+            :key="mode.value"
+            type="button"
+            role="radio"
+            :aria-checked="scheduleMode === mode.value"
+            class="segmented-tabs__item cursor-pointer"
+            :class="{ 'is-active': scheduleMode === mode.value }"
+            @click="selectSchedule(mode.value)"
           >
-            {{ cronDescription }}
-          </div>
+            {{ mode.label }}
+          </button>
         </div>
 
-        <!-- Content Area -->
-        <div class="pt-1">
-          <transition name="el-fade-in" mode="out-in">
-            <!-- Strategy: Fixed -->
-            <div v-if="!form.enableRandom" key="cron" class="animate-in fade-in slide-in-from-top-1 duration-200">
-              <CronInput
-                v-model="form.cron_schedule"
-                @update:description="emit('update:cronDescription', $event)"
-                @update:valid="emit('update:cronValid', $event)"
-              />
-            </div>
+        <p
+          v-if="scheduleMode === 'manual'"
+          class="task-plan-note rounded-md border border-light bg-subtle/60 px-3.5 py-2.5 text-xs leading-relaxed text-secondary"
+        >
+          创建后不会自动调度，可在任务列表中随时手动运行。
+        </p>
 
-            <!-- Strategy: Random -->
-            <div v-else key="random" class="space-y-4 animate-in fade-in slide-in-from-top-1 duration-200">
-              <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                <div>
-                  <el-time-picker
-                    v-model="form.random_config.start"
-                    aria-label="起始时间"
-                    format="HH:mm"
-                    value-format="HH:mm"
-                    placeholder="起始时间"
-                    class="!w-full modern-input"
-                  />
-                </div>
-                <div>
-                  <el-time-picker
-                    v-model="form.random_config.end"
-                    aria-label="截止时间"
-                    format="HH:mm"
-                    value-format="HH:mm"
-                    placeholder="截止时间"
-                    class="!w-full modern-input"
-                  />
-                </div>
-                <div>
-                  <el-input-number
-                    v-model="form.random_config.count"
-                    aria-label="运行次数"
-                    :min="1"
-                    :max="100"
-                    placeholder="运行次数"
-                    class="!w-full"
-                    controls-position="right"
-                  />
-                </div>
-              </div>
-            </div>
-          </transition>
+        <div v-else-if="scheduleMode === 'cron'" class="task-cron-field">
+          <CronInput
+            v-model="form.cron_schedule"
+            :allow-manual="false"
+            @update:description="emit('update:cronDescription', $event)"
+            @update:valid="emit('update:cronValid', $event)"
+          />
+          <p v-if="missingCron" role="alert" class="task-plan-error">
+            请输入定时表达式，或选择手动执行。
+          </p>
+        </div>
+
+        <div v-else-if="scheduleMode === 'random'" class="task-random-fields">
+          <label>
+            <span class="composer-field-label">起始时间</span>
+            <el-time-picker
+              v-model="form.random_config.start"
+              aria-label="起始时间"
+              format="HH:mm"
+              value-format="HH:mm"
+              placeholder="起始时间"
+              class="!w-full"
+            />
+          </label>
+          <label>
+            <span class="composer-field-label">截止时间</span>
+            <el-time-picker
+              v-model="form.random_config.end"
+              aria-label="截止时间"
+              format="HH:mm"
+              value-format="HH:mm"
+              placeholder="截止时间"
+              class="!w-full"
+            />
+          </label>
+          <label>
+            <span class="composer-field-label">运行次数</span>
+            <el-input-number
+              v-model="form.random_config.count"
+              aria-label="运行次数"
+              :min="1"
+              :max="100"
+              class="!w-full"
+              controls-position="right"
+            />
+          </label>
         </div>
       </section>
-
-      <div class="grid grid-cols-1 gap-6 mt-6">
-        <el-form-item label="任务描述">
-          <el-input
-            v-model="form.description"
-            type="textarea"
-            :rows="2"
-            placeholder="补充任务用途或运维说明（可选）"
-            class="modern-input"
-          />
-        </el-form-item>
-
-        <div
-          class="flex items-center justify-between rounded-md border border-light bg-soft/50 p-4"
-        >
-          <div class="flex items-center gap-3">
-            <div class="h-9 w-9 rounded-md bg-orange-400/10 text-orange-500 flex-center">
-              <div class="i-ep-bell"></div>
-            </div>
-            <div class="flex flex-col">
-              <span class="text-sm font-bold text-default">执行结束通知</span>
-              <span class="text-xs font-medium text-muted">任务完成或失败时通过系统通知渠道推送</span>
-            </div>
-          </div>
-          <el-switch v-model="form.notify" aria-label="执行结束通知" />
-        </div>
-      </div>
     </el-form>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref } from "vue";
+import { ref, useId, watch } from "vue";
 import type { FormInstance } from "element-plus";
 import type { TaskWizardForm } from "../../composables/taskWizardHelpers";
 import CronInput from "../common/CronInput.vue";
 
-type TaskWizardSimpleTask = {
-  id: number;
-  name: string;
-};
+type ScheduleMode = "manual" | "cron" | "random";
 
-defineProps<{
-  allTasks: TaskWizardSimpleTask[];
+const scheduleOptions: { value: ScheduleMode; label: string }[] = [
+  { value: "manual", label: "手动执行" },
+  { value: "cron", label: "定时执行" },
+  { value: "random", label: "随机执行" },
+];
+
+const props = defineProps<{
   cronDescription: string;
   cronValid: boolean;
   form: TaskWizardForm;
-  initialTaskId?: number;
 }>();
 
 const emit = defineEmits<{
@@ -158,20 +120,102 @@ const emit = defineEmits<{
   (event: "update:cronValid", value: boolean): void;
 }>();
 
+const sectionId = useId();
 const formRef = ref<FormInstance | null>(null);
+const scheduleMode = ref<ScheduleMode>(
+  props.form.enableRandom
+    ? "random"
+    : props.form.cron_schedule
+      ? "cron"
+      : "manual",
+);
+const retainedCron = ref(props.form.cron_schedule);
+const missingCron = ref(false);
 
-const rules = {
-  name: [{ required: true, message: "必填", trigger: "blur" }],
+watch(
+  () => [props.form.enableRandom, props.form.cron_schedule] as const,
+  ([random, cron]) => {
+    if (random) scheduleMode.value = "random";
+    else if (cron) {
+      scheduleMode.value = "cron";
+      retainedCron.value = cron;
+    }
+    if (cron) missingCron.value = false;
+  },
+);
+
+const selectSchedule = (mode: unknown) => {
+  if (mode !== "manual" && mode !== "cron" && mode !== "random") return;
+  if (props.form.cron_schedule) retainedCron.value = props.form.cron_schedule;
+  scheduleMode.value = mode;
+  missingCron.value = false;
+  props.form.enableRandom = mode === "random";
+  props.form.cron_schedule = mode === "cron" ? retainedCron.value : "";
 };
 
-const validate = () =>
-  new Promise<boolean>((resolve) => {
-    if (!formRef.value) {
-      resolve(false);
-      return;
-    }
-    formRef.value.validate((valid) => resolve(valid));
-  });
+const rules = {
+  name: [
+    {
+      required: true,
+      whitespace: true,
+      message: "请输入任务名称",
+      trigger: "blur",
+    },
+  ],
+};
+
+const validate = async () => {
+  if (!formRef.value) return false;
+  const valid = await new Promise<boolean>((resolve) =>
+    formRef.value!.validate((result) => resolve(result)),
+  );
+  missingCron.value =
+    scheduleMode.value === "cron" && !props.form.cron_schedule.trim();
+  return valid && !missingCron.value;
+};
 
 defineExpose({ validate });
 </script>
+
+<style scoped>
+.task-config-fields {
+  container-type: inline-size;
+}
+.composer-field-label {
+  display: block;
+  margin: 0 0 6px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--text-secondary);
+}
+.task-plan-fields {
+  margin-top: 16px;
+}
+.task-plan-note {
+  margin: 12px 0 0;
+}
+.task-cron-field {
+  padding-top: 12px;
+}
+.task-plan-error {
+  margin: 8px 0 0;
+  font-size: 12px;
+  color: var(--danger-subtle-text);
+}
+.task-random-fields {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  padding-top: 12px;
+}
+.task-random-fields label {
+  display: block;
+  min-width: 0;
+}
+@container (max-width: 420px) {
+  .task-random-fields {
+    grid-template-columns: 1fr;
+  }
+}
+</style>

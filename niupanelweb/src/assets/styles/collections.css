@@ -1,0 +1,385 @@
+/* Shared density and hierarchy for the collection workspaces. */
+.collection-workspace {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  min-width: 0;
+  max-width: 1440px;
+  margin-inline: auto;
+  padding-inline: 4px;
+  color: var(--text-default);
+  container: collection / inline-size;
+}
+.collection-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 52px;
+  flex-shrink: 0;
+  padding: 6px 0 10px;
+}
+.collection-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
+  max-width: 340px;
+  height: 36px;
+  padding: 0 11px;
+  border: 1px solid var(--border-light);
+  border-radius: 8px;
+  background: var(--bg-card);
+  color: var(--text-muted);
+  box-shadow: var(--shadow-sm);
+  transition:
+    border-color 0.15s ease,
+    box-shadow 0.15s ease;
+}
+.collection-search:hover {
+  border-color: var(--border-base);
+}
+.collection-search > span {
+  flex-shrink: 0;
+  font-size: 14px;
+}
+.collection-search input {
+  width: 100%;
+  min-width: 0;
+  border: 0;
+  outline: none;
+  padding: 0;
+  background: transparent;
+  color: var(--text-default);
+  font: inherit;
+  font-size: 13px;
+}
+.collection-search input::placeholder {
+  color: var(--text-muted);
+  opacity: 1;
+}
+.collection-search:focus-within {
+  border-color: var(--el-color-primary);
+  box-shadow: var(--focus-ring);
+}
+.collection-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+  flex-shrink: 0;
+}
+.collection-button,
+.collection-icon-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  flex-shrink: 0;
+  min-height: 34px;
+  padding: 0 11px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease,
+    color 0.15s ease;
+}
+.collection-icon-button {
+  width: 34px;
+  padding: 0;
+  font-size: 15px;
+}
+.collection-button:hover:not(:disabled),
+.collection-icon-button:hover:not(:disabled) {
+  background: var(--bg-card);
+  border-color: var(--border-light);
+  color: var(--text-default);
+}
+.collection-button:disabled,
+.collection-icon-button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.collection-button.is-primary {
+  min-height: 34px;
+  min-width: 44px;
+  border-color: transparent;
+  background: var(--button-primary-bg);
+  color: var(--button-primary-text);
+  font-weight: 600;
+  box-shadow:
+    0 1px 2px rgba(15, 23, 42, 0.12),
+    inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+.collection-button.is-primary:hover:not(:disabled) {
+  background: var(--button-primary-hover-bg);
+  border-color: transparent;
+  color: var(--button-primary-text);
+}
+.collection-workspace button:focus-visible,
+.collection-workspace input:focus-visible {
+  outline: 2px solid var(--el-color-primary);
+  outline-offset: 2px;
+}
+.collection-panel {
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--border-light);
+  border-radius: 12px;
+  background: var(--bg-card);
+  box-shadow: var(--shadow-surface);
+}
+.collection-filter-bar,
+.file-location-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  min-height: 36px;
+  flex-shrink: 0;
+}
+.collection-filter-bar {
+  margin-bottom: 6px;
+}
+.collection-filter-bar .el-select {
+  width: 220px;
+  max-width: 100%;
+}
+.file-location-bar {
+  padding: 4px 12px;
+  border-bottom: 1px solid var(--border-light);
+}
+.file-location-bar > nav {
+  flex: 1;
+  min-width: 0;
+}
+.collection-count {
+  flex-shrink: 0;
+  color: var(--text-muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.collection-status {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-shrink: 0;
+  min-height: 32px;
+  padding: 4px 16px;
+  border-top: 1px solid var(--border-light);
+  background: var(--bg-subtle);
+  font-size: 12px;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+.collection-status > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.collection-load-error {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 16px;
+  border-bottom: 1px solid var(--border-light);
+  color: var(--danger-subtle-text);
+  background: var(--danger-subtle-bg);
+  font-size: 12px;
+}
+@media (max-width: 1100px) {
+  .collection-workspace {
+    padding-inline: 2px;
+  }
+}
+@media (max-width: 768px) {
+  .collection-workspace {
+    padding: 0;
+  }
+  .collection-toolbar {
+    gap: 6px;
+    min-height: 56px;
+    padding: 8px 12px;
+  }
+  .collection-search {
+    height: 44px;
+    max-width: none;
+  }
+  .collection-actions {
+    gap: 4px;
+  }
+  .collection-button,
+  .collection-icon-button,
+  .collection-button.is-primary {
+    min-height: 44px;
+  }
+  .collection-icon-button {
+    width: 44px;
+  }
+  .collection-button {
+    padding-inline: 10px;
+  }
+  .collection-panel {
+    border-inline: 0;
+    border-bottom: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+  .collection-filter-bar {
+    gap: 8px;
+    margin: 0;
+    padding: 0 12px 8px;
+    flex-wrap: wrap;
+  }
+  .collection-filter-bar .segmented-tabs {
+    min-height: 44px;
+  }
+  .collection-filter-bar .segmented-tabs__item {
+    min-height: 38px;
+  }
+  .collection-filter-bar .el-select {
+    flex: 1;
+    width: auto;
+    min-width: 130px;
+  }
+  .collection-filter-bar .el-select__wrapper {
+    min-height: 44px;
+  }
+  .file-location-bar {
+    padding-inline: 8px;
+    gap: 4px;
+  }
+  .collection-status {
+    padding-inline: 12px;
+  }
+}
+@media (max-width: 420px) {
+  .collection-filter-bar .el-select {
+    flex-basis: 100%;
+  }
+}
+
+.collection-empty {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 240px;
+  padding: 24px;
+  text-align: center;
+}
+.collection-empty h2 {
+  margin: 6px 0 0;
+  color: var(--text-default);
+  font-size: 15px;
+  font-weight: 600;
+}
+.collection-empty p {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.collection-filter-bar .el-select__placeholder {
+  color: var(--text-muted);
+}
+.collection-search input:focus-visible {
+  outline: none;
+}
+
+/* A single desktop row; keep filters reachable when the window cannot fit them. */
+.collection-toolbar--unified {
+  flex-wrap: nowrap;
+  column-gap: 12px;
+  row-gap: 8px;
+}
+.collection-toolbar--unified > .collection-actions {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  max-width: 100%;
+}
+.collection-toolbar--unified > .collection-search {
+  flex: 0 1 280px;
+  min-width: 160px;
+}
+.collection-toolbar--unified > .collection-filter-bar {
+  min-height: 36px;
+  margin: 0;
+  padding: 0;
+}
+.collection-toolbar--unified .segmented-tabs {
+  padding: 3px;
+}
+.collection-toolbar--unified .collection-filter-bar .el-select {
+  flex: 0 0 156px;
+  width: 156px;
+}
+.collection-toolbar--unified > .file-toolbar-context {
+  flex: 0 1 360px;
+  min-width: 160px;
+}
+@container collection (max-width: 740px) {
+  .collection-toolbar--unified {
+    flex-wrap: wrap;
+  }
+  .collection-toolbar--unified > .collection-search {
+    flex: 1;
+    min-width: 0;
+    max-width: none;
+  }
+  .collection-toolbar--unified > .collection-filter-bar {
+    order: 3;
+    flex-wrap: wrap;
+    flex: 1 0 100%;
+    min-width: 0;
+  }
+}
+@media (max-width: 768px) {
+  .collection-toolbar--unified {
+    column-gap: 6px;
+  }
+  .collection-toolbar--unified > .collection-search {
+    min-width: 0;
+  }
+  .collection-toolbar--unified > .collection-filter-bar {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .collection-toolbar--unified .segmented-tabs__item {
+    min-height: 40px;
+  }
+  .collection-toolbar--unified .collection-filter-bar .el-select {
+    flex: 1;
+    min-width: 130px;
+    width: auto;
+  }
+}
+@media (max-width: 420px) {
+  .collection-toolbar--unified .collection-filter-bar .el-select {
+    flex-basis: 100%;
+  }
+}
+
+@container collection (max-width: 740px) {
+  .file-toolbar > .file-toolbar-context {
+    order: 0;
+  }
+}

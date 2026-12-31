@@ -9,13 +9,13 @@ import { test } from 'node:test'
 const scripts = dirname(fileURLToPath(import.meta.url))
 const run = (script, ...args) => execFileSync(process.execPath, [join(scripts, script), ...args], { stdio: 'pipe' })
 
-for (const legacyArm of [false, true]) {
-  test(`release pipeline accepts ${legacyArm ? 'legacy ARMv7' : 'pnpm 12 two-architecture'} assets`, () => {
+for (const includeArmv7 of [false, true]) {
+  test(`release pipeline accepts ${includeArmv7 ? 'three-architecture (with ARMv7)' : 'legacy two-architecture'} assets`, () => {
     const root = mkdtempSync(join(tmpdir(), 'niupanel-components-'))
     try {
       const stage = join(root, 'stage')
       mkdirSync(stage)
-      const architectures = ['x86_64', 'aarch64', ...(legacyArm ? ['armv7'] : [])]
+      const architectures = ['x86_64', 'aarch64', ...(includeArmv7 ? ['armv7'] : [])]
       for (const architecture of architectures) {
         writeFileSync(join(stage, 'core-release.json'), JSON.stringify({
           component: 'core', version: '0.8.5', launcher_protocol: 1, api_contract: 1,
@@ -36,8 +36,8 @@ for (const legacyArm of [false, true]) {
       run('verify-update-channel-index.mjs', index, 'preview')
       run('verify-update-channel-assets.mjs', index, root)
 
-      // Optional legacy support must still validate any ARMv7 descriptor that is present.
-      if (legacyArm) {
+      // Validate any ARMv7 descriptor that is present.
+      if (includeArmv7) {
         const invalid = JSON.parse(readFileSync(index))
         invalid.release.core.assets.armv7.target = 'incorrect-target'
         writeFileSync(index, JSON.stringify(invalid))

@@ -14,13 +14,13 @@ axum = { workspace = true }
 chrono = { workspace = true }
 flate2 = { workspace = true }
 hex = "0.4.3"
-jsonschema = { version = "0.49.4", default-features = false }
+jsonschema = { version = "0.49.9", default-features = false }
 libc = { workspace = true }
 landlock = { workspace = true }
 openssl = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
-sha2 = "0.11.0"
+sha2 = "0.11.3"
 tar = { workspace = true }
 tempfile = { workspace = true }
 tokio = { workspace = true }

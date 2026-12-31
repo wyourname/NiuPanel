@@ -2,7 +2,8 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { resolve } from "node:path";
 
 const root = resolve(import.meta.dirname, "..");
-const read = (relativePath) => readFileSync(resolve(root, relativePath), "utf8");
+const read = (relativePath) =>
+  readFileSync(resolve(root, relativePath), "utf8");
 const failures = [];
 
 const check = (condition, message) => {
@@ -25,8 +26,9 @@ const appStore = read("src/stores/app.ts");
 const viewport = read("index.html");
 const globalCss = read("src/assets/styles/index.css");
 const mainLayout = read("src/layout/MainLayout.vue");
-const header = read("src/layout/components/TheHeader.vue");
-const dock = read("src/layout/components/TheSidebar.vue");
+const header = read("src/layout/components/AppHeader.vue");
+const navigation = read("src/layout/components/AppNavigation.vue");
+const shellCss = read("src/assets/styles/shell.css");
 const pluginApps = read("src/stores/pluginApps.ts");
 const responsiveDialog = read("src/components/common/ResponsiveDialog.vue");
 const overlayDrawer = read("src/components/common/OverlayDrawer.vue");
@@ -45,18 +47,24 @@ const environmentLogDialog = read(
 const fileView = read("src/views/modules/File.vue");
 const fileToolbar = read("src/views/modules/file/components/FileToolbar.vue");
 const auditLog = read("src/views/modules/settings/AuditLogTab.vue");
-const terminalSession = read("src/views/modules/terminal/composables/useTerminalSession.ts");
+const terminalSession = read(
+  "src/views/modules/terminal/composables/useTerminalSession.ts",
+);
 const overview = read("src/views/modules/overview/index.vue");
 const shareView = read("src/views/modules/share/index.vue");
 const pluginHost = read("src/views/plugins/PluginHostView.vue");
-const extensionManager = read("src/views/modules/extensions/components/ExtensionManager.vue");
+const extensionManager = read(
+  "src/views/modules/extensions/components/ExtensionManager.vue",
+);
 const extensionManagerDialogs = read(
   "src/views/modules/extensions/components/ExtensionManagerDialogs.vue",
 );
 const extensionImpactPreviewDialog = read(
   "src/views/modules/extensions/components/ExtensionImpactPreviewDialog.vue",
 );
-const extensionManagerState = read("src/views/modules/extensions/composables/useExtensionManager.ts");
+const extensionManagerState = read(
+  "src/views/modules/extensions/composables/useExtensionManager.ts",
+);
 const router = read("src/router/index.ts");
 
 check(uno.includes("md: '769px'"), "UnoCSS md breakpoint must begin at 769px");
@@ -72,17 +80,23 @@ check(
 
 check(!viewport.includes("user-scalable=no"), "viewport must allow user zoom");
 check(!viewport.includes("maximum-scale"), "viewport must not cap zoom scale");
-check(viewport.includes("viewport-fit=cover"), "viewport-fit=cover is required for safe areas");
+check(
+  viewport.includes("viewport-fit=cover"),
+  "viewport-fit=cover is required for safe areas",
+);
 
 for (const token of [
   "--app-viewport-height: 100vh",
   "--app-viewport-height: 100dvh",
   "--mobile-touch-target: 44px",
   "--mobile-header-height:",
-  "--mobile-dock-clearance:",
+  "--mobile-navigation-height:",
   "@media (prefers-reduced-motion: reduce)",
 ]) {
-  check(globalCss.includes(token), `global responsive token/rule missing: ${token}`);
+  check(
+    globalCss.includes(token),
+    `global responsive token/rule missing: ${token}`,
+  );
 }
 
 for (const selector of [
@@ -102,16 +116,37 @@ check(
   "mobile styles must not globally constrain every Element Plus popper",
 );
 
-check(mainLayout.includes('class="app-viewport'), "main layout must use the dynamic app viewport");
-check(mainLayout.includes("mobile-main-content"), "mobile main content must reserve Dock clearance");
-check(header.includes("route.meta.title"), "mobile header must use route title metadata");
-check(header.includes("@click=\"emit('open-search')\""), "mobile header search action is missing");
-
-check(dock.includes("overflow-x-auto"), "mobile Dock must be horizontally scrollable");
-check(dock.includes("scrollIntoView"), "mobile Dock must keep the active item visible");
-check(dock.includes("pluginApps.mobileApps"), "mobile Dock must use mobile-filtered plugins");
 check(
-  pluginApps.includes("item.ui.display.mobile") && pluginApps.includes("const mobileApps"),
+  mainLayout.includes("app-viewport"),
+  "main layout must use the dynamic app viewport",
+);
+check(
+  shellCss.includes("margin-bottom: var(--mobile-navigation-height)"),
+  "mobile content must reserve navigation clearance",
+);
+check(
+  header.includes("route.meta.title"),
+  "header must use route title metadata",
+);
+check(
+  header.includes("emit('open-search')"),
+  "header search action is missing",
+);
+check(
+  navigation.includes('class="mobile-navigation"'),
+  "mobile navigation must remain bounded",
+);
+check(
+  navigation.includes("{{ item.title }}"),
+  "mobile navigation must expose text labels",
+);
+check(
+  !navigation.includes("pluginApps.mobileApps"),
+  "plugins must not grow the primary mobile navigation",
+);
+check(
+  pluginApps.includes("item.ui.display.mobile") &&
+    pluginApps.includes("const mobileApps"),
   "plugin store must expose apps allowed on mobile",
 );
 
@@ -123,7 +158,10 @@ for (const contract of [
   "<OverlayDrawer",
   "#header-actions",
 ]) {
-  check(responsiveDialog.includes(contract), `ResponsiveDialog contract missing: ${contract}`);
+  check(
+    responsiveDialog.includes(contract),
+    `ResponsiveDialog contract missing: ${contract}`,
+  );
 }
 
 for (const contract of [
@@ -131,7 +169,10 @@ for (const contract of [
   'export type OverlayDrawerVariant = "sheet" | "side" | "workspace"',
   "var(--app-viewport-height)",
 ]) {
-  check(overlayDrawer.includes(contract), `OverlayDrawer contract missing: ${contract}`);
+  check(
+    overlayDrawer.includes(contract),
+    `OverlayDrawer contract missing: ${contract}`,
+  );
 }
 
 check(
@@ -147,7 +188,9 @@ check(
 );
 
 const directDialogs = sourceFiles
-  .filter((path) => path.endsWith(".vue") && !path.endsWith("/ResponsiveDialog.vue"))
+  .filter(
+    (path) => path.endsWith(".vue") && !path.endsWith("/ResponsiveDialog.vue"),
+  )
   .filter((path) => readFileSync(path, "utf8").includes("<el-dialog"));
 check(
   directDialogs.length === 0,
@@ -155,7 +198,9 @@ check(
 );
 
 const directDrawers = sourceFiles
-  .filter((path) => path.endsWith(".vue") && !path.endsWith("/OverlayDrawer.vue"))
+  .filter(
+    (path) => path.endsWith(".vue") && !path.endsWith("/OverlayDrawer.vue"),
+  )
   .filter((path) => readFileSync(path, "utf8").includes("<el-drawer"));
 check(
   directDrawers.length === 0,
@@ -165,9 +210,7 @@ check(
 const dynamicOverlayFiles = sourceFiles
   .filter((path) => path.endsWith(".vue"))
   .filter((path) =>
-    /:is\s*=\s*["'][^"']*el-(?:dialog|drawer)/.test(
-      readFileSync(path, "utf8"),
-    ),
+    /:is\s*=\s*["'][^"']*el-(?:dialog|drawer)/.test(readFileSync(path, "utf8")),
   );
 check(
   dynamicOverlayFiles.length === 0,
@@ -175,7 +218,9 @@ check(
 );
 
 const unclassifiedResponsiveDialogs = sourceFiles
-  .filter((path) => path.endsWith(".vue") && !path.endsWith("/ResponsiveDialog.vue"))
+  .filter(
+    (path) => path.endsWith(".vue") && !path.endsWith("/ResponsiveDialog.vue"),
+  )
   .flatMap((path) => {
     const source = readFileSync(path, "utf8");
     return [...source.matchAll(/<ResponsiveDialog\b[\s\S]*?>/g)]
@@ -237,7 +282,7 @@ check(
 const deprecatedCheckboxLabelFiles = sourceFiles
   .filter((path) => path.endsWith(".vue"))
   .filter((path) =>
-    /<el-checkbox(?=[\s>])(?:(?!>).)*\blabel\s*=/gs.test(
+    /<el-checkbox(?=[\s>])(?:(?!>).)*\slabel\s*=/gs.test(
       readFileSync(path, "utf8"),
     ),
   );
@@ -262,35 +307,61 @@ check(
 const legacyViewportFiles = sourceFiles.filter((path) => {
   if (path.endsWith("/assets/styles/index.css")) return false;
   const source = readFileSync(path, "utf8");
-  return /\b(?:h-screen|min-h-screen)\b|(?:height|max-height):\s*calc\(100vh|(?:height|max-height):\s*100vh/.test(source);
+  return /\b(?:h-screen|min-h-screen)\b|(?:height|max-height):\s*calc\(100vh|(?:height|max-height):\s*100vh/.test(
+    source,
+  );
 });
 check(
   legacyViewportFiles.length === 0,
   `legacy mobile viewport sizing remains: ${legacyViewportFiles.map((path) => path.replace(`${root}/`, "")).join(", ")}`,
 );
 
-check(fileView.includes(':items="sortedFileList"'), "mobile Files list must use sorted items");
-check(fileToolbar.includes("handleSortCommand"), "mobile Files toolbar must expose sorting");
-check(fileToolbar.includes('placeholder="搜索文件"'), "mobile Files toolbar must keep search visible");
-check(!auditLog.includes("calc(100vh"), "audit log must use remaining flex height");
+check(
+  fileView.includes(':items="sortedFileList"'),
+  "mobile Files list must use sorted items",
+);
+check(
+  fileToolbar.includes("handleSortCommand"),
+  "mobile Files toolbar must expose sorting",
+);
+check(
+  fileToolbar.includes('type="search"') &&
+    fileToolbar.includes('aria-label="搜索文件名"') &&
+    !fileToolbar.includes("isSearchExpanded"),
+  "mobile Files toolbar must keep its labelled search visible",
+);
+check(
+  !auditLog.includes("calc(100vh"),
+  "audit log must use remaining flex height",
+);
 check(
   auditLog.includes("audit-mobile-card") &&
     auditLog.includes("overflow-x-hidden") &&
     auditLog.includes(':key="row.id"'),
   "audit log must keep its mobile card layout bounded and use stable row keys",
 );
-check(terminalSession.includes("new ResizeObserver"), "terminal must observe its container size");
-check(terminalSession.includes("window.visualViewport"), "terminal must react to visual viewport changes");
 check(
-  overview.includes('query: { section: "audit" }'),
+  terminalSession.includes("new ResizeObserver"),
+  "terminal must observe its container size",
+);
+check(
+  terminalSession.includes("window.visualViewport"),
+  "terminal must react to visual viewport changes",
+);
+check(
+  /query: \{ section: ['"]audit['"] \}/.test(overview),
   "overview audit action must navigate to the settings audit section",
 );
 check(
-  /<template>\s*<div class="h-full min-h-0">/.test(shareView),
+  /<template>\s*<div class="[^"]*\bcollection-workspace\b[^"]*">/.test(
+    shareView,
+  ),
   "share view must keep a single element root for RouterView transitions",
 );
 check(
-  /<template>\s*<div class="h-full min-h-0">/.test(environmentView),
+  /<template>\s*<div class="[^"]*\bcollection-workspace\b[^"]*">/.test(
+    environmentView,
+  ),
   "environment view must keep a single element root for RouterView transitions",
 );
 check(
@@ -331,12 +402,21 @@ check(
   "complex extension impact previews must use the shared responsive dialog",
 );
 check(
-  pluginHost.includes("该插件暂未适配移动端") && pluginHost.includes("app.ui.display.mobile"),
+  pluginHost.includes("该插件暂未适配移动端") &&
+    pluginHost.includes("app.ui.display.mobile"),
   "plugin host must explain unsupported mobile plugins",
 );
 
+check(
+  environmentView.includes("<EnvJobListDialog") &&
+    environmentView.includes('v-model="jobListVisible"'),
+  "environment job history must remain wired after layout changes",
+);
+
 if (failures.length > 0) {
-  console.error(`Mobile responsive UI verification failed:\n- ${failures.join("\n- ")}`);
+  console.error(
+    `Mobile responsive UI verification failed:\n- ${failures.join("\n- ")}`,
+  );
   process.exit(1);
 }
 

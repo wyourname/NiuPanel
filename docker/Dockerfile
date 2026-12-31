@@ -9,10 +9,7 @@ WORKDIR /app
 
 # 设置时区和环境变量
 ENV TZ=Asia/Shanghai \
-    DEBIAN_FRONTEND=noninteractive \
-    UV_TOOL_DIR=/app/data/uv/tool \
-    UV_CACHE_DIR=/app/data/uv/cache \
-    UV_PYTHON_INSTALL_DIR=/app/data/uv/python
+    DEBIAN_FRONTEND=noninteractive
 
 RUN ln -snf /usr/share/zoneinfo/$TZ /etc/localtime && echo $TZ > /etc/timezone
 
@@ -31,8 +28,6 @@ RUN set -ex; \
         gnupg2 \
         procps \
         git \
-        python3 \
-        python3-pip \
         libatomic1 \
         libstdc++6; \
     # 清理缓存
@@ -57,14 +52,8 @@ RUN --mount=type=bind,source=packages,target=/mnt/packages,readonly \
     tar -xzf /mnt/packages/web/niupanel_web.tar.gz -C /app/web/; \
     test -f /app/core-release.json; \
     test -f /app/web/release-manifest.json; \
-    chmod +x /app/niupanel /app/niupanel-launcher /app/tools/uv /app/tools/pnpm; \
+    chmod +x /app/niupanel /app/niupanel-launcher; \
     test ! -e /app/tools/fnm; \
-    BUNDLED_PNPM_VERSION=$(/app/tools/pnpm --version); \
-    if [ "$BUNDLED_PNPM_VERSION" != "12.9.1" ]; then \
-        echo "Unexpected bundled pnpm version: $BUNDLED_PNPM_VERSION"; \
-        exit 1; \
-    fi; \
-    /app/tools/uv --version; \
     rm -f /app/core-release.json /app/web/release-manifest.json
 
 ARG NIUPANEL_ENVIRONMENT_VERSION=unknown

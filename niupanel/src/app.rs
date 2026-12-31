@@ -45,6 +45,8 @@ pub fn create_router(state: AppState) -> Router {
                     header::HeaderName::from_static("x-api-key"),
                     header::HeaderName::from_static("mcp-session-id"),
                     header::HeaderName::from_static("mcp-protocol-version"),
+                    header::HeaderName::from_static("mcp-method"),
+                    header::HeaderName::from_static("mcp-name"),
                     header::HeaderName::from_static("last-event-id"),
                     header::HeaderName::from_static("x-niupanel-approval-grant"),
                 ])

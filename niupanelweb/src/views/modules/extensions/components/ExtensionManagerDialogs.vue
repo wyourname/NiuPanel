@@ -1,7 +1,11 @@
 <template>
   <ResponsiveDialog
     :visible="installDialog.visible"
-    :title="installDialog.operation === 'install' ? '安装扩展' : `更新 ${installDialog.pluginName}`"
+    :title="
+      installDialog.operation === 'install'
+        ? '安装扩展'
+        : `更新 ${installDialog.pluginName}`
+    "
     desktop-size="md"
     content-preset="form"
     size="82%"
@@ -10,7 +14,9 @@
   >
     <div class="space-y-4">
       <label class="block">
-        <span class="mb-1 block text-[11px] font-bold text-secondary">安装方式</span>
+        <span class="mb-1 block text-[11px] font-bold text-secondary"
+          >安装方式</span
+        >
         <el-segmented
           v-model="installDialog.method"
           :options="installMethodOptions"
@@ -20,7 +26,9 @@
       </label>
 
       <label v-if="installDialog.method === 'path'" class="block">
-        <span class="mb-1 block text-[11px] font-bold text-secondary">服务端目录</span>
+        <span class="mb-1 block text-[11px] font-bold text-secondary"
+          >服务端目录</span
+        >
         <el-input
           v-model="installDialog.sourcePath"
           placeholder="examples/plugins/vue-app-template"
@@ -30,9 +38,11 @@
       <template v-else>
         <label
           class="group flex min-h-[76px] cursor-pointer items-center gap-3 rounded-lg border px-3.5 py-3 transition-[border-color,background-color,box-shadow] duration-200 focus-within:ring-2 focus-within:ring-primary/20"
-          :class="installDialog.file
-            ? 'border-primary/45 bg-primary/5 hover:border-primary/65'
-            : 'border-dashed border-light bg-subtle/60 hover:border-primary/40 hover:bg-soft/70'"
+          :class="
+            installDialog.file
+              ? 'border-primary/45 bg-primary/5 hover:border-primary/65'
+              : 'border-dashed border-light bg-subtle/60 hover:border-primary/40 hover:bg-soft/70'
+          "
         >
           <input
             type="file"
@@ -42,12 +52,18 @@
           />
           <span
             class="h-10 w-10 shrink-0 rounded-lg flex-center transition-colors"
-            :class="installDialog.file
-              ? 'bg-primary text-white'
-              : 'border border-light bg-card text-primary group-hover:border-primary/25'"
+            :class="
+              installDialog.file
+                ? 'primary-fill'
+                : 'border border-light bg-card text-primary group-hover:border-primary/25'
+            "
           >
             <span
-              :class="installDialog.file ? 'i-ep-document-checked' : 'i-ep-upload-filled'"
+              :class="
+                installDialog.file
+                  ? 'i-ep-document-checked'
+                  : 'i-ep-upload-filled'
+              "
               class="text-[17px]"
             ></span>
           </span>
@@ -82,17 +98,31 @@
           role="status"
           aria-live="polite"
         >
-          <div class="mb-1.5 flex items-center justify-between gap-3 text-[11px]">
+          <div
+            class="mb-1.5 flex items-center justify-between gap-3 text-[11px]"
+          >
             <span class="truncate font-semibold text-default">
               {{ uploading ? "正在上传" : "上传完成" }}
             </span>
-            <span class="shrink-0 font-mono text-secondary">{{ uploadProgress }}%</span>
+            <span class="shrink-0 font-mono text-secondary"
+              >{{ uploadProgress }}%</span
+            >
           </div>
-          <el-progress :percentage="uploadProgress" :show-text="false" :stroke-width="6" />
-          <div class="mt-1.5 flex items-center justify-between gap-3 text-[10px] text-muted">
+          <el-progress
+            :percentage="uploadProgress"
+            :show-text="false"
+            :stroke-width="6"
+          />
+          <div
+            class="mt-1.5 flex items-center justify-between gap-3 text-[10px] text-muted"
+          >
             <span>
               {{ formatFileSize(uploadLoadedBytes) }} /
-              {{ formatFileSize(uploadTotalBytes || installDialog.file?.size || 0) }}
+              {{
+                formatFileSize(
+                  uploadTotalBytes || installDialog.file?.size || 0,
+                )
+              }}
             </span>
             <el-button
               v-if="uploading"
@@ -179,7 +209,11 @@
     </div>
     <template #footer>
       <el-button @click="marketSourcesDialogVisible = false">取消</el-button>
-      <el-button type="primary" :loading="market.sourcesSaving" @click="saveMarketSources">
+      <el-button
+        type="primary"
+        :loading="market.sourcesSaving"
+        @click="saveMarketSources"
+      >
         保存
       </el-button>
     </template>
@@ -219,7 +253,9 @@
             {{ formatTime(version.archived_at) }}
           </div>
         </div>
-        <el-button size="small" @click="rollbackVersion(version)">回滚</el-button>
+        <el-button size="small" @click="rollbackVersion(version)"
+          >回滚</el-button
+        >
       </div>
     </div>
   </ResponsiveDialog>

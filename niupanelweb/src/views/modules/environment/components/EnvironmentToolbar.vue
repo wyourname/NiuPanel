@@ -1,56 +1,63 @@
 <template>
-  <div
-    class="flex justify-between gap-3"
-    :class="isMobile ? 'flex-col border-b border-light bg-soft/10 px-4 py-3 sm:flex-row sm:items-center' : 'min-h-8 items-center'"
+  <header
+    class="collection-toolbar environment-toolbar"
+    aria-label="环境工具栏"
   >
-    <div class="flex items-center gap-4">
-      <SegmentedTabs
-        v-model="filterValue"
-        :items="filterItems"
-        :full-width="isMobile"
-        class="flex-1 sm:flex-none"
-      />
-      <div
-        v-if="loading"
-        class="i-ep-loading animate-spin text-primary text-xs"
-      ></div>
+    <div
+      class="environment-type-filter segmented-tabs"
+      role="group"
+      aria-label="环境类型"
+    >
+      <button
+        v-for="item in filterItems"
+        :key="item.value"
+        type="button"
+        class="segmented-tabs__item"
+        :class="{ 'is-active': filterType === item.value }"
+        :aria-pressed="filterType === item.value"
+        @click="filterValue = item.value"
+      >
+        {{ item.label }}
+      </button>
     </div>
-
-    <div class="flex items-center justify-end gap-2">
-      <ToolbarButton size="small" title="运行记录" aria-label="运行记录" @click="emit('open-jobs')">
-        <template #icon>
-          <div class="i-ep-list"></div>
-        </template>
-        <span v-if="!isMobile">运行记录</span>
-      </ToolbarButton>
-
-      <ToolbarButton size="small" :title="filterType === 'sh' ? 'Linux 软件源说明' : '修改依赖源'" aria-label="修改依赖源" @click="emit('open-mirror')">
-        <template #icon>
-          <div class="i-ep-setting"></div>
-        </template>
-        <span v-if="!isMobile">{{ filterType === 'sh' ? '软件源说明' : '依赖源' }}</span>
-      </ToolbarButton>
-
-      <ToolbarButton
-        variant="primary"
-        size="small"
+    <div class="collection-actions">
+      <button
+        type="button"
+        class="collection-icon-button"
+        title="运行记录"
+        aria-label="运行记录"
+        @click="emit('open-jobs')"
+      >
+        <span class="i-ep-list" />
+      </button>
+      <button
+        type="button"
+        class="collection-icon-button"
+        :title="filterType === 'sh' ? 'Linux 软件源说明' : '修改依赖源'"
+        aria-label="修改依赖源"
+        @click="emit('open-mirror')"
+      >
+        <span class="i-ep-setting" />
+      </button>
+      <button
         v-if="filterType !== 'sh'"
-        class="flex-1 sm:flex-none"
+        type="button"
+        class="collection-button is-primary"
         @click="emit('create')"
       >
-        <template #icon>
-          <div class="i-ep-plus"></div>
-        </template>
-        {{ createButtonText }}
-      </ToolbarButton>
+        <span class="i-ep-plus" />{{ createButtonText }}
+      </button>
+      <span
+        v-if="loading"
+        class="i-ep-loading animate-spin text-primary"
+        role="status"
+        aria-label="读取环境中"
+      />
     </div>
-  </div>
+  </header>
 </template>
-
 <script setup lang="ts">
 import { computed } from "vue";
-import SegmentedTabs from "../../../../components/common/SegmentedTabs.vue";
-import ToolbarButton from "../../../../components/common/ToolbarButton.vue";
 import type { EnvType } from "@/types";
 
 const filterItems: Array<{ label: string; value: EnvType }> = [
@@ -84,3 +91,27 @@ const createButtonText = computed(() => {
   return props.isMobile ? "添加" : "添加环境";
 });
 </script>
+
+<style scoped>
+.environment-toolbar {
+  flex-wrap: wrap;
+}
+.environment-type-filter {
+  padding: 3px;
+}
+@media (max-width: 768px) {
+  .environment-type-filter {
+    flex: 1 0 100%;
+  }
+  .environment-type-filter button {
+    flex: 1;
+    min-height: 44px;
+  }
+  .environment-toolbar .collection-actions {
+    width: 100%;
+  }
+  .environment-toolbar .is-primary {
+    margin-left: auto;
+  }
+}
+</style>

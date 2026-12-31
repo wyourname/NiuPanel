@@ -1,22 +1,41 @@
-import { computed, ref } from "vue";
-import * as envApi from "../api/environment";
+import { useRoute, useRouter } from "vue-router";
+import { computed, ref, watch } from "vue";
 import { useHaptics } from "./useHaptics";
 import { useTaskStore } from "../stores/tasks";
 import type { TaskDetailTab } from "./taskPageTypes";
-import type { Env, Task } from "@/types";
+import type { Task } from "@/types";
 
 export function useTasksPageState(taskStore: ReturnType<typeof useTaskStore>) {
   const haptics = useHaptics();
+  const route = useRoute();
+  const router = useRouter();
 
   const selectedTaskId = ref<number | null>(null);
   const activeDetailTab = ref<TaskDetailTab>("log");
   const searchQuery = ref("");
   const statusFilter = ref("all");
-  const environments = ref<Env[]>([]);
+  watch(
+    () => route.fullPath,
+    () => {
+      if (route.name !== "tasks") return;
+      if (
+        route.query.q !== undefined ||
+        route.query.status !== undefined ||
+        route.query.task !== undefined
+      ) {
+        searchQuery.value =
+          typeof route.query.q === "string" ? route.query.q : "";
+        statusFilter.value =
+          typeof route.query.status === "string" ? route.query.status : "all";
+      }
+      selectedTaskId.value =
+        typeof route.query.task === "string" ? Number(route.query.task) : null;
+    },
+    { immediate: true },
+  );
 
   const selectionMode = ref(false);
   const actionSheetVisible = ref(false);
-  const createActionSheetVisible = ref(false);
   const currentActiveTask = ref<Task | null>(null);
 
   const currentTask = computed(() => {
@@ -30,7 +49,13 @@ export function useTasksPageState(taskStore: ReturnType<typeof useTaskStore>) {
         statusFilter.value === "all" || task.status === statusFilter.value;
       if (!matchesStatus) return false;
       if (!query) return true;
-      return [task.name, task.description, task.path, task.env_type, task.env_version]
+      return [
+        task.name,
+        task.description,
+        task.path,
+        task.env_type,
+        task.env_version,
+      ]
         .filter(Boolean)
         .join(" ")
         .toLowerCase()
@@ -50,18 +75,40 @@ export function useTasksPageState(taskStore: ReturnType<typeof useTaskStore>) {
     });
   });
 
-  const fetchEnvironments = async () => {
-    try {
-      const res = await envApi.getEnvironments();
-      environments.value = res.data || [];
-    } catch {
-      environments.value = [];
-    }
+  watch(
+    () => sortedTasks.value.map((task) => task.id).join(","),
+    () => {
+      if (
+        typeof route.query.task === "string" &&
+        selectedTaskId.value === Number(route.query.task) &&
+        !sortedTasks.value.some((task) => task.id === selectedTaskId.value)
+      )
+        return;
+      if (
+        selectedTaskId.value !== null &&
+        !sortedTasks.value.some((task) => task.id === selectedTaskId.value)
+      ) {
+        selectedTaskId.value = null;
+      }
+    },
+  );
+
+  const closeTask = () => {
+    selectedTaskId.value = null;
+    const { task: _task, ...query } = route.query;
+    void router.replace({ query });
   };
 
   const selectTask = (task: Task) => {
     if (selectedTaskId.value === task.id) return;
     selectedTaskId.value = task.id;
+    void router.replace({
+      query: {
+        q: searchQuery.value || undefined,
+        status: statusFilter.value === "all" ? undefined : statusFilter.value,
+        task: task.id,
+      },
+    });
     haptics.impact();
   };
 
@@ -73,15 +120,13 @@ export function useTasksPageState(taskStore: ReturnType<typeof useTaskStore>) {
   return {
     actionSheetVisible,
     activeDetailTab,
-    createActionSheetVisible,
     currentActiveTask,
     currentTask,
-    environments,
-    fetchEnvironments,
     filteredTasks,
     searchQuery,
     selectedTaskId,
     selectTask,
+    closeTask,
     selectionMode,
     sortedTasks,
     statusFilter,

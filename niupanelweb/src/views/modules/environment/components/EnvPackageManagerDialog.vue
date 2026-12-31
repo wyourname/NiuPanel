@@ -2,76 +2,139 @@
   <ResponsiveDialog
     v-model:visible="visible"
     :title="dialogTitle"
-    desktop-size="xl"
+    desktop-size="lg"
     content-preset="workspace"
     size="100%"
     destroy-on-close
     :close-on-click-modal="false"
     append-to-body
   >
-    <div class="dependency-manager-shell custom-scrollbar">
-      <div v-if="restoringJobs || jobRestoreError" class="flex shrink-0 items-center gap-2 border-b border-light px-4 py-2 text-xs text-secondary" role="status">
-        <span class="flex-1">{{ jobRestoreError || '正在同步安装状态…' }}</span>
-        <button v-if="jobRestoreError" class="min-h-11 px-2 text-primary" type="button" @click="restoreJobs">重试</button>
-      </div>
-      <section
-        class="dependency-manager-library"
-        aria-labelledby="dependency-manager-list-title"
+    <template #header-actions>
+      <button
+        type="button"
+        class="mobile-touch-target h-8 w-8 cursor-pointer rounded-md text-secondary flex-center transition-colors hover:bg-soft hover:text-default disabled:opacity-45"
+        title="刷新依赖列表"
+        aria-label="刷新依赖列表"
+        :disabled="loading"
+        @click="loadPackages()"
       >
+        <span
+          :class="['i-ep-refresh text-[15px]', loading ? 'animate-spin' : '']"
+          aria-hidden="true"
+        ></span>
+      </button>
+    </template>
+
+    <div class="dependency-manager-shell custom-scrollbar">
+      <div
+        v-if="restoringJobs || jobRestoreError"
+        class="flex shrink-0 items-center gap-2 border-b border-light bg-subtle px-4 py-2 text-xs text-secondary"
+        role="status"
+      >
+        <span class="flex-1">{{ jobRestoreError || "正在同步安装状态…" }}</span>
+        <button
+          v-if="jobRestoreError"
+          class="min-h-8 px-2 font-medium text-primary"
+          type="button"
+          @click="restoreJobs"
+        >
+          重试
+        </button>
+      </div>
+
+      <section class="dependency-manager-library" aria-label="已安装依赖">
         <div class="dependency-manager-toolbar">
-          <div class="flex min-h-11 shrink-0 flex-wrap items-center gap-x-3 gap-y-1">
-            <h3 id="dependency-manager-list-title" class="m-0 text-sm font-semibold text-default">
-              已安装依赖
-            </h3>
-            <span class="text-xs tabular-nums text-secondary" role="status">{{ packageStatusLabel }}</span>
-          </div>
-          <div class="dependency-manager-install-actions">
-            <EnvPackageInstallForm
-              ref="installFormRef"
-              v-model:package-text="installForm.packages"
-              :env="env"
-              :busy="busy"
-              :installing="installing"
-              :package-count="parsedInput.packages.length"
-              :validation-error="parsedInput.error"
-              @install="handleInstallPackages"
-            />
-            <ToolbarButton
-              class="dependency-manager-refresh !h-11 !w-11 !p-0"
-              variant="soft"
-              title="刷新依赖列表"
-              aria-label="刷新依赖列表"
-              :disabled="loading"
-              @click="loadPackages()"
-            >
-              <span :class="['i-ep-refresh', loading ? 'animate-spin' : '']" aria-hidden="true"></span>
-            </ToolbarButton>
-          </div>
+          <EnvPackageInstallForm
+            ref="installFormRef"
+            v-model:package-text="installForm.packages"
+            :env="env"
+            :busy="busy"
+            :installing="installing"
+            :package-count="parsedInput.packages.length"
+            :validation-error="parsedInput.error"
+            @install="handleInstallPackages"
+          />
         </div>
 
-        <section v-if="currentJob" class="dependency-manager-job" aria-label="最近的依赖操作">
-          <div class="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1" role="status">
-            <span class="flex items-center gap-1.5 text-xs font-medium" :class="jobAppearance.color">
-              <span :class="jobAppearance.icon" class="shrink-0" aria-hidden="true"></span>
+        <section
+          v-if="currentJob"
+          class="dependency-manager-job"
+          aria-label="最近的依赖操作"
+        >
+          <div
+            class="flex min-w-0 flex-1 flex-wrap items-center gap-x-2.5 gap-y-1"
+            role="status"
+          >
+            <span
+              class="inline-flex items-center gap-1.5 text-xs font-semibold"
+              :class="jobAppearance.color"
+            >
+              <span
+                :class="jobAppearance.icon"
+                class="shrink-0"
+                aria-hidden="true"
+              ></span>
               {{ jobStatusLabel }}
             </span>
-            <span class="min-w-0 truncate text-xs text-secondary" :title="currentJob.name">{{ currentJob.name }}</span>
+            <span
+              class="min-w-0 truncate text-xs text-secondary"
+              :title="currentJob.name"
+            >
+              {{ currentJob.name }}
+            </span>
           </div>
-          <ToolbarButton class="!min-h-11 shrink-0 !px-2" @click="showJobLog">查看日志</ToolbarButton>
+          <button
+            type="button"
+            class="dependency-job-log-btn"
+            @click="showJobLog"
+          >
+            查看日志
+          </button>
         </section>
 
-        <div v-if="loadError" class="dependency-manager-load-error" role="alert">
-          <span class="i-ep-warning text-2xl text-secondary" aria-hidden="true"></span>
-          <p class="text-sm text-secondary">{{ loadError }}</p>
-          <ToolbarButton variant="soft" class="!min-h-11" @click="loadPackages()">重试</ToolbarButton>
+        <div
+          v-if="!loadError && (packages.length > 0 || filterQuery)"
+          class="dependency-filter-strip"
+        >
+          <label class="dependency-filter-input">
+            <span class="i-ep-search text-xs text-muted" aria-hidden="true" />
+            <input
+              v-model.trim="filterQuery"
+              type="search"
+              aria-label="筛选已安装依赖"
+              placeholder="筛选已安装依赖"
+            />
+          </label>
+          <span
+            class="shrink-0 text-xs tabular-nums text-muted"
+            role="status"
+          >
+            {{ packageStatusLabel }}
+          </span>
         </div>
+
+        <div
+          v-if="loadError"
+          class="dependency-manager-load-error"
+          role="alert"
+        >
+          <span
+            class="i-ep-warning text-2xl text-muted"
+            aria-hidden="true"
+          ></span>
+          <p class="mt-2 text-sm text-secondary">{{ loadError }}</p>
+          <el-button class="mt-3" @click="loadPackages()">重试</el-button>
+        </div>
+
         <EnvPackageList
           v-else
           :loading="loading"
           :busy="busy"
-          :packages="packages"
+          :packages="filteredPackages"
+          :filtered="Boolean(filterQuery)"
           :uninstalling-package="uninstallingPackage"
           @install="installFormRef?.focus()"
+          @clear-filter="filterQuery = ''"
           @uninstall="handleUninstallPackage"
         />
       </section>
@@ -82,10 +145,9 @@
 <script setup lang="ts">
 import { useMobileBackCloseAction } from "@/composables/useMobileBackCloseAction";
 import { useAppStore } from "@/stores/app";
-import { computed, ref } from "vue";
+import { computed, ref, watch } from "vue";
 import type { Env } from "@/types";
 import ResponsiveDialog from "../../../../components/common/ResponsiveDialog.vue";
-import ToolbarButton from "@/components/common/ToolbarButton.vue";
 import EnvPackageInstallForm from "./EnvPackageInstallForm.vue";
 import EnvPackageList from "./EnvPackageList.vue";
 import { useEnvPackageManager } from "../composables/useEnvPackageManager";
@@ -137,11 +199,32 @@ const {
 });
 
 const installFormRef = ref<InstanceType<typeof EnvPackageInstallForm>>();
+const filterQuery = ref("");
+
+watch(
+  () => [visible.value, props.env?.name],
+  () => {
+    filterQuery.value = "";
+  },
+);
+
+const filteredPackages = computed(() => {
+  const q = filterQuery.value.toLowerCase();
+  if (!q) return packages.value;
+  return packages.value.filter(
+    (pkg) =>
+      pkg.name.toLowerCase().includes(q) ||
+      pkg.version.toLowerCase().includes(q),
+  );
+});
 
 const packageStatusLabel = computed(() => {
-  if (loading.value) return "正在更新依赖列表…";
-  if (loadError.value) return "暂时无法获取";
-  return `共 ${packages.value.length} 项`;
+  if (loading.value) return "更新中…";
+  if (loadError.value) return "加载失败";
+  if (filterQuery.value) {
+    return `${filteredPackages.value.length} / ${packages.value.length} 项`;
+  }
+  return `${packages.value.length} 项`;
 });
 
 const jobAppearance = computed(() => {
@@ -150,14 +233,27 @@ const jobAppearance = computed(() => {
     return { icon: "i-ep-warning", color: "text-rose-600 dark:text-rose-400" };
   }
   if (job?.status === "Pending" || job?.status === "Running") {
-    return { icon: "i-ep-loading animate-spin motion-reduce:animate-none", color: "text-primary" };
+    return {
+      icon: "i-ep-loading animate-spin motion-reduce:animate-none",
+      color: "text-primary",
+    };
   }
   if (job?.status === "Success" || job?.status === "Finished") {
-    return { icon: "i-ep-circle-check", color: "text-emerald-700 dark:text-emerald-400" };
+    return {
+      icon: "i-ep-circle-check",
+      color: "text-emerald-600 dark:text-emerald-400",
+    };
   }
   return { icon: "i-ep-info-filled", color: "text-secondary" };
 });
-useMobileBackCloseAction({ appStore: useAppStore(), visible, close: () => { visible.value = false; } });
+
+useMobileBackCloseAction({
+  appStore: useAppStore(),
+  visible,
+  close: () => {
+    visible.value = false;
+  },
+});
 </script>
 
 <style scoped>
@@ -168,16 +264,6 @@ useMobileBackCloseAction({ appStore: useAppStore(), visible, close: () => { visi
   flex-direction: column;
   overflow-y: auto;
   background: var(--bg-card);
-}
-
-.dependency-manager-job {
-  display: flex;
-  flex-shrink: 0;
-  align-items: center;
-  gap: 12px;
-  padding: 4px 20px;
-  border-bottom: 1px solid var(--border-light);
-  background: var(--bg-subtle);
 }
 
 .dependency-manager-library {
@@ -191,25 +277,80 @@ useMobileBackCloseAction({ appStore: useAppStore(), visible, close: () => { visi
 .dependency-manager-toolbar {
   display: flex;
   flex-shrink: 0;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 12px 20px;
+  padding: 12px 16px;
   border-bottom: 1px solid var(--border-light);
+  background: var(--bg-subtle);
 }
 
-.dependency-manager-install-actions {
+.dependency-manager-job {
   display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 12px;
+  min-height: 40px;
+  padding: 6px 16px;
+  border-bottom: 1px solid var(--border-light);
+  background: var(--accent-subtle-bg);
+}
+
+.dependency-job-log-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 28px;
+  padding: 0 10px;
+  border: 1px solid var(--accent-subtle-border);
+  border-radius: 6px;
+  background: var(--bg-card);
+  color: var(--accent-subtle-text);
+  font-size: 12px;
+  font-weight: 500;
+  flex-shrink: 0;
+  transition: background-color 0.14s ease;
+}
+
+.dependency-job-log-btn:hover {
+  background: var(--bg-subtle);
+}
+
+.dependency-filter-strip {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 40px;
+  padding: 0 16px;
+  border-bottom: 1px solid var(--border-light);
+  background: var(--bg-card);
+}
+
+.dependency-filter-input {
+  display: flex;
+  flex: 1;
   min-width: 0;
-  width: 100%;
-  align-items: flex-start;
+  align-items: center;
   gap: 8px;
+}
+
+.dependency-filter-input input {
+  width: 100%;
+  min-width: 0;
+  height: 36px;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--text-default);
+  font-size: 13px;
+}
+
+.dependency-filter-input input::placeholder {
+  color: var(--text-muted);
 }
 
 .dependency-manager-load-error {
   display: flex;
-  min-height: 180px;
+  min-height: 200px;
   flex: 1;
   flex-direction: column;
   align-items: center;
@@ -218,26 +359,26 @@ useMobileBackCloseAction({ appStore: useAppStore(), visible, close: () => { visi
   text-align: center;
 }
 
-@media (min-width: 769px) {
-  .dependency-manager-shell {
-    max-height: calc(var(--app-viewport-height) - 100px);
-    overflow: hidden;
+@media (max-width: 768px) {
+  .dependency-job-log-btn {
+    min-height: 36px;
   }
 
-  .dependency-manager-install-actions {
-    width: auto;
-    max-width: 680px;
-    flex: 1;
+  .dependency-filter-input input {
+    height: 44px;
+  }
+}
+
+@media (min-width: 769px) {
+  .dependency-manager-shell {
+    max-height: min(640px, calc(var(--app-viewport-height) - 96px));
+    overflow: hidden;
   }
 
   .dependency-manager-library {
     min-height: 0;
-    flex: 0 1 auto;
-  }
-
-  .dependency-manager-load-error {
-    min-height: 0;
-    overflow-y: auto;
+    flex: 1 1 auto;
+    overflow: hidden;
   }
 }
 </style>

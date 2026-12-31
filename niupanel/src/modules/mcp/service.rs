@@ -48,7 +48,7 @@ use rmcp::{
         router::tool::ToolRouter,
         wrapper::{Json, Parameters},
     },
-    model::{ServerCapabilities, ServerInfo},
+    model::{Implementation, ServerCapabilities, ServerConfig},
     service::RequestContext,
     tool_handler,
 };
@@ -276,10 +276,12 @@ impl PanelMcpServer {
 
 #[tool_handler]
 impl ServerHandler for PanelMcpServer {
-    fn get_info(&self) -> ServerInfo {
-        ServerInfo::new(ServerCapabilities::builder().enable_tools().build()).with_instructions(
-            "Manage this NiuPanel instance through task, variable, script file, environment, share, Git, release, system job, audit, and notification tools. Every request requires X-API-Key and the existing NiuPanel permission declared by the selected tool. Destructive tools should only be called after explicit user confirmation.",
-        )
+    fn get_info(&self) -> ServerConfig {
+        ServerConfig::new(ServerCapabilities::builder().enable_tools().build())
+            .with_server_info(Implementation::new("niupanel", env!("CARGO_PKG_VERSION")))
+            .with_instructions(
+                "Manage this NiuPanel instance through task, variable, script file, environment, share, Git, release, system job, audit, and notification tools. Every request requires X-API-Key and the existing NiuPanel permission declared by the selected tool. Destructive tools should only be called after explicit user confirmation.",
+            )
     }
 }
 

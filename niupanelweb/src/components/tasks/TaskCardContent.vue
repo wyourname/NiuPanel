@@ -1,103 +1,108 @@
 <template>
   <div
     v-if="isMobile"
-    class="relative flex items-center gap-3 min-h-[72px] px-3 py-2.5"
+    class="task-list-item-main flex items-center gap-3 px-3 py-3"
   >
-    <div v-if="selectionMode" class="shrink-0 flex-center">
-      <el-checkbox
-        :model-value="isSelected"
-        class="!mr-0"
-        @change="emit('selection-change', !!$event)"
-        @click.stop
-      />
-    </div>
-
+    <button
+      v-if="selectionMode"
+      type="button"
+      class="h-8 w-8 shrink-0 rounded-md flex-center self-center"
+      aria-label="选择任务"
+      :aria-pressed="isSelected"
+      @click.stop="emit('selection-change', !isSelected)"
+    >
+      <span
+        class="task-mobile-checkbox"
+        :class="{ 'is-checked': isSelected }"
+      >
+        <span v-if="isSelected" class="i-ep-check text-xs" />
+      </span>
+    </button>
     <span
-      class="h-2 w-2 shrink-0 rounded-full"
+      class="mt-1.5 h-2 w-2 shrink-0 self-start rounded-full"
       :class="statusDotClass"
       aria-hidden="true"
     ></span>
-
-    <div class="min-w-0 flex-1">
-      <div class="flex min-w-0 items-center gap-2">
+    <div class="task-mobile-content min-w-0 flex-1">
+      <div class="task-mobile-title flex min-w-0 items-center gap-2">
         <span
-          class="min-w-0 flex-1 truncate text-[13px] font-bold"
-          :class="task.enabled ? 'text-default' : 'text-muted'"
+          class="min-w-0 flex-1 truncate text-sm font-semibold text-default"
+          >{{ task.name }}</span
         >
-          {{ task.name }}
-        </span>
-        <span v-if="task.is_pinned" class="i-ep-top shrink-0 text-[10px] text-amber-500"></span>
+        <span v-if="!task.enabled" class="text-xs text-muted shrink-0"
+          >已停用</span
+        >
         <span
-          v-if="task.status !== 'Failed'"
-          class="shrink-0 text-[10px] font-semibold"
-          :class="statusTextClass"
+          v-if="task.is_pinned"
+          class="warning-subtle inline-flex shrink-0 items-center gap-0.5 rounded px-1.5 py-0.5 text-[11px] font-semibold leading-none"
+          aria-label="已置顶"
         >
-          {{ statusText }}
+          <span class="i-ep-top text-[10px]" aria-hidden="true"></span>
+          置顶
         </span>
+        <span class="shrink-0 text-xs font-medium" :class="statusTextClass">{{
+          statusText
+        }}</span>
       </div>
-
-      <div class="mt-1 flex min-w-0 items-center gap-1.5 text-[10px] text-muted">
-        <span class="shrink-0">{{ scheduleInfo }}</span>
-        <span class="opacity-50">·</span>
-        <span class="truncate">{{ environmentLabel }}</span>
-        <template v-if="task.status === 'Failed'">
-          <span class="shrink-0 opacity-50">·</span>
-          <span class="shrink-0 text-[10px] font-semibold text-rose-600 dark:text-rose-400">
-            {{ statusText }}
-          </span>
-        </template>
-      </div>
-
-      <div class="mt-1 flex min-w-0 items-center justify-between gap-2 text-[10px]">
-        <div v-if="task.status === 'Running'" class="min-w-0 flex-1 truncate font-mono text-secondary">
-          <span v-if="task.cpu_usage !== undefined">CPU {{ task.cpu_usage.toFixed(1) }}%</span>
-          <span v-if="task.cpu_usage !== undefined && task.memory_usage !== undefined" class="mx-1 opacity-40">·</span>
-          <span v-if="task.memory_usage !== undefined">内存 {{ (task.memory_usage / 1024 / 1024).toFixed(1) }} MB</span>
-          <span v-if="task.cpu_usage === undefined && task.memory_usage === undefined" class="text-primary">正在启动</span>
-        </div>
-        <span v-else class="min-w-0 flex-1 truncate text-muted/80">
-          上次 {{ formatLastTime }}
-        </span>
-
-        <span
-          v-if="nextRunText"
-          class="inline-flex shrink-0 items-center gap-1 font-medium text-[var(--accent-subtle-text)]"
-          :title="`下次运行 ${nextRunText}`"
-        >
-          <span class="i-ep-clock text-[10px]"></span>
-          下次 {{ nextRunText }}
-        </span>
-      </div>
-    </div>
-
-    <div v-if="!selectionMode" class="shrink-0 flex items-center gap-0.5">
-      <button
-        type="button"
-        class="h-11 rounded-md px-2 text-[11px] font-semibold text-primary transition-colors hover:bg-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/25"
-        :title="primaryActionLabel"
-        :aria-label="primaryActionLabel"
-        @click.stop="handlePrimaryAction"
+      <div
+        class="task-mobile-meta truncate text-xs text-muted"
+        :title="`${scheduleInfo} · ${environmentLabel}`"
       >
-        <span :class="primaryActionIcon" class="mr-1 align-[-1px]"></span>
-        {{ primaryActionLabel }}
-      </button>
-      <button
-        type="button"
-        class="h-11 w-11 rounded-md text-muted flex-center transition-colors hover:bg-soft hover:text-default focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/25"
-        title="更多操作"
-        aria-label="更多操作"
-        @click.stop="emit('more-actions')"
+        {{ scheduleInfo }} · {{ environmentLabel }}
+      </div>
+      <div
+        class="task-mobile-time truncate text-xs text-secondary"
+        :title="nextRunText ? `下次 ${nextRunText}` : `上次 ${formatLastTime}`"
       >
-        <span class="i-ep-more-filled"></span>
-      </button>
+        <template v-if="nextRunText">下次 {{ nextRunText }}</template>
+        <template v-else>上次 {{ formatLastTime }}</template>
+      </div>
+      <div v-if="!selectionMode" class="task-mobile-actions flex items-center">
+        <button
+          v-if="
+            task.status === 'Running' ||
+            (task.enabled && task.status !== 'Paused')
+          "
+          type="button"
+          class="h-11 rounded-md task-mobile-primary"
+          :class="{ 'is-stop': task.status === 'Running' }"
+          :aria-label="
+            task.status === 'Running' ? '停止执行' : primaryActionLabel
+          "
+          @click.stop="
+            task.status === 'Running' ? emit('stop') : handlePrimaryAction()
+          "
+        >
+          <span
+            :class="
+              task.status === 'Running'
+                ? 'i-ep-switch-button'
+                : primaryActionIcon
+            "
+            aria-hidden="true"
+          ></span>
+          {{ task.status === "Running" ? "停止" : primaryActionLabel }}
+        </button>
+        <button type="button" aria-label="查看日志" @click.stop="emit('logs')">
+          <span class="i-ep-document" aria-hidden="true"></span>日志
+        </button>
+        <button type="button" aria-label="编辑任务" @click.stop="emit('edit')">
+          <span class="i-ep-setting" aria-hidden="true"></span>设置
+        </button>
+        <button
+          type="button"
+          class="h-11 w-11 rounded-md text-muted flex-center hover:bg-soft"
+          aria-label="更多操作"
+          @click.stop="emit('more-actions')"
+        >
+          <span class="i-ep-more-filled"></span>
+        </button>
+      </div>
     </div>
   </div>
 
   <!-- 桌面端:信息收拢 + 状态胶囊 + 环境图标 -->
-  <div
-    v-else
-    class="task-desktop-row group/row"
-  >
+  <div v-else class="task-desktop-row group/row">
     <div class="flex shrink-0 items-center gap-2.5">
       <div v-if="selectionMode" class="shrink-0 flex-center">
         <el-checkbox
@@ -108,7 +113,9 @@
         />
       </div>
 
-      <div class="relative h-9 w-9 shrink-0 rounded-md border border-light bg-subtle text-secondary flex-center">
+      <div
+        class="relative h-9 w-9 shrink-0 rounded-md border border-light bg-subtle text-secondary flex-center"
+      >
         <span :class="getEnvIcon" class="text-[17px]"></span>
         <span
           class="absolute -right-1 -top-1 h-2.5 w-2.5 rounded-full border-2 border-card"
@@ -126,13 +133,23 @@
         >
           {{ task.name }}
         </span>
-        <span v-if="task.is_pinned" class="i-ep-top shrink-0 text-[10px] text-amber-500"></span>
+        <span v-if="!task.enabled" class="text-xs shrink-0 text-muted"
+          >已停用</span
+        >
+        <span
+          v-if="task.is_pinned"
+          class="warning-subtle inline-flex shrink-0 items-center gap-0.5 rounded px-1.5 py-0.5 text-[11px] font-semibold leading-none"
+          aria-label="已置顶"
+        >
+          <span class="i-ep-top text-[10px]" aria-hidden="true"></span>
+          置顶
+        </span>
       </div>
-      <div class="mt-1 flex min-w-0 items-center gap-2 font-mono text-[10px] text-muted">
+      <div class="mt-1 flex min-w-0 items-center gap-2 text-[12px] text-muted">
         <span class="min-w-0 flex-1 truncate">
           {{ scheduleInfo }} · {{ environmentLabel }}
         </span>
-        <span class="shrink-0 text-[10px] text-muted/80">
+        <span class="shrink-0 text-[12px] text-muted/80">
           {{ desktopActivityText }}
         </span>
       </div>
@@ -146,16 +163,13 @@
       }"
     >
       <span
-        class="task-desktop-row__status max-w-full truncate rounded px-1.5 py-0.5 text-[10px] font-semibold"
+        class="task-desktop-row__status max-w-full truncate rounded px-1.5 py-0.5 text-[12px] font-semibold"
         :class="statusPillClass"
       >
         {{ statusText }}
       </span>
 
-      <div
-        v-if="!selectionMode"
-        class="task-desktop-row__actions"
-      >
+      <div v-if="!selectionMode" class="task-desktop-row__actions">
         <button
           type="button"
           class="h-8 w-8 rounded-md text-primary flex-center transition-colors hover:bg-soft"
@@ -193,6 +207,7 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   (event: "logs"): void;
+  (event: "edit"): void;
   (event: "more-actions"): void;
   (event: "run"): void;
   (event: "selection-change", selected: boolean): void;
@@ -204,8 +219,8 @@ const {
   formatLastTime,
   getEnvIcon,
   nextRunText,
-  primaryActionIcon,
   primaryActionLabel,
+  primaryActionIcon,
   scheduleInfo,
   statusDotClass,
   statusText,
@@ -214,9 +229,11 @@ const {
 // 移动端沿用文字色;桌面端用设计系统的 *-subtle 状态胶囊
 const statusTextClass = computed(() => {
   if (!props.task.enabled) return "text-muted";
-  if (props.task.status === "Running" || props.task.status === "Finished") return "text-emerald-600 dark:text-emerald-400";
+  if (props.task.status === "Running" || props.task.status === "Finished")
+    return "text-emerald-600 dark:text-emerald-400";
   if (props.task.status === "Failed") return "text-rose-600 dark:text-rose-400";
-  if (props.task.status === "Paused") return "text-amber-600 dark:text-amber-400";
+  if (props.task.status === "Paused")
+    return "text-amber-600 dark:text-amber-400";
   return "text-muted";
 });
 
@@ -247,7 +264,11 @@ const desktopActivityText = computed(() => {
 });
 
 const handlePrimaryAction = () => {
-  if (props.task.status === "Running" || props.task.status === "Paused" || !props.task.enabled) {
+  if (
+    props.task.status === "Running" ||
+    props.task.status === "Paused" ||
+    !props.task.enabled
+  ) {
     emit("logs");
     return;
   }
@@ -309,14 +330,22 @@ const openMenuFromButton = (event: MouseEvent) => {
   pointer-events: none;
 }
 
-.task-desktop-row:hover .task-desktop-row__trailing.has-actions .task-desktop-row__status,
-.task-desktop-row:focus-within .task-desktop-row__trailing.has-actions .task-desktop-row__status,
+.task-desktop-row:hover
+  .task-desktop-row__trailing.has-actions
+  .task-desktop-row__status,
+.task-desktop-row:focus-within
+  .task-desktop-row__trailing.has-actions
+  .task-desktop-row__status,
 .task-desktop-row__trailing.has-actions.is-active .task-desktop-row__status {
   opacity: 0;
 }
 
-.task-desktop-row:hover .task-desktop-row__trailing.has-actions .task-desktop-row__actions,
-.task-desktop-row:focus-within .task-desktop-row__trailing.has-actions .task-desktop-row__actions,
+.task-desktop-row:hover
+  .task-desktop-row__trailing.has-actions
+  .task-desktop-row__actions,
+.task-desktop-row:focus-within
+  .task-desktop-row__trailing.has-actions
+  .task-desktop-row__actions,
 .task-desktop-row__trailing.has-actions.is-active .task-desktop-row__actions {
   opacity: 1;
   pointer-events: auto;
@@ -327,5 +356,80 @@ const openMenuFromButton = (event: MouseEvent) => {
   .task-desktop-row__actions {
     transition: none;
   }
+}
+
+:global(html[data-density="compact"]) .task-desktop-row {
+  min-height: 56px;
+  padding-block: 6px;
+}
+
+.task-mobile-content {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 8px;
+  min-width: 0;
+}
+.task-mobile-title {
+  grid-column: 1 / -1;
+  margin-bottom: 5px;
+}
+.task-mobile-meta {
+  grid-column: 1;
+  align-self: end;
+  line-height: 20px;
+}
+.task-mobile-time {
+  grid-column: 2;
+  grid-row: 2;
+  align-self: start;
+  line-height: 20px;
+}
+.task-mobile-actions {
+  grid-column: 1 / -1;
+  gap: 4px;
+  margin-top: 6px;
+}
+.task-mobile-actions button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 10px;
+  border-radius: 6px;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+.task-mobile-actions button:hover {
+  background: var(--bg-soft);
+}
+.task-mobile-actions .task-mobile-primary {
+  color: var(--brand-primary);
+}
+.task-mobile-actions .is-stop {
+  color: var(--danger-subtle-text);
+}
+.task-mobile-actions button:focus-visible {
+  outline: 2px solid var(--brand-primary);
+  outline-offset: -2px;
+}
+.task-mobile-checkbox {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border: 1.5px solid var(--border-base);
+  border-radius: 4px;
+  background: var(--bg-card);
+  color: var(--button-primary-text);
+  transition:
+    background-color 0.14s ease,
+    border-color 0.14s ease;
+}
+.task-mobile-checkbox.is-checked {
+  border-color: var(--button-primary-bg);
+  background: var(--button-primary-bg);
 }
 </style>

@@ -6,7 +6,32 @@ import {
 
 export type TaskVariableItem = VariableTextItem;
 
-export type TaskWizardScriptSourceMode = "upload" | "file" | "command";
+export type TaskWizardScriptSourceMode = "upload" | "url" | "file" | "command";
+
+export const getTaskScriptUrl = (value: string) => {
+  try {
+    const url = new URL(value.trim());
+    if (
+      !["http:", "https:"].includes(url.protocol) ||
+      url.username ||
+      url.password
+    )
+      return null;
+    const filename = decodeURIComponent(url.pathname.split("/").at(-1) || "");
+    return { url: url.href, filename };
+  } catch {
+    return null;
+  }
+};
+
+export const validateTaskScriptUrl = (value: string) => {
+  if (!value.trim()) return "请输入脚本的下载链接。";
+  const source = getTaskScriptUrl(value);
+  if (!source) return "请输入有效的 HTTP 或 HTTPS 链接，不要包含用户名和密码。";
+  if (!/\.(py|js|ts|sh)$/i.test(source.filename))
+    return "请使用以 .py、.js、.ts 或 .sh 结尾的脚本直链，而不是网页或 Git 仓库地址。";
+  return "";
+};
 
 export type TaskWizardRandomConfig = {
   start: string;

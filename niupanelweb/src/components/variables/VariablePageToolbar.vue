@@ -1,139 +1,110 @@
 <template>
-  <div class="px-3 py-2 border-b border-light flex items-center justify-between gap-3 flex-wrap bg-base/40">
-    <div class="flex-1 min-w-0 flex items-center gap-3">
-      <SegmentedTabs
-        :model-value="activeTab"
-        :items="tabItems"
-        @update:model-value="handleTabChange"
-      />
-      <div v-if="initialLoading" class="i-ep-loading animate-spin text-primary text-xs"></div>
-    </div>
-
-    <div class="flex items-center gap-2 flex-wrap sm:justify-end">
-      <div class="flex items-center gap-1.5 flex-1 sm:flex-none justify-end min-w-0">
-        <transition name="el-fade-in-linear">
-          <el-input
-            v-if="!isMobile || isSearchExpanded"
-            ref="searchInputRef"
-            :model-value="searchQuery"
-            placeholder="搜索变量名或备注..."
-            size="small"
-            class="modern-input flex-1 !w-full sm:!w-44 lg:!w-60"
-            clearable
-            @update:model-value="handleSearchInput"
-            @blur="isSearchExpanded = !!searchQuery"
-          >
-            <template #prefix>
-              <div class="i-ep-search text-xs opacity-50"></div>
-            </template>
-          </el-input>
-        </transition>
-
+  <header
+    class="collection-toolbar collection-toolbar--unified"
+    aria-label="变量工具栏"
+  >
+    <div class="collection-filter-bar" aria-label="变量筛选">
+      <div class="segmented-tabs" role="group" aria-label="变量作用域">
         <button
-          v-if="isMobile && !isSearchExpanded"
+          v-for="tab in scopeTabs"
+          :key="tab.value"
           type="button"
-          class="h-8 w-8 rounded-md bg-soft/40 text-primary flex-center transition-colors hover:bg-soft"
-          title="搜索变量"
-          aria-label="搜索变量"
-          @click="expandSearch"
+          class="segmented-tabs__item"
+          :class="{ 'is-active': activeTab === tab.value }"
+          :aria-pressed="activeTab === tab.value"
+          @click="emit('select-scope', tab.value)"
         >
-          <div class="i-ep-search text-lg"></div>
+          {{ tab.label }}
         </button>
       </div>
-
-      <el-dropdown trigger="click" @command="handleActionCommand">
-        <ToolbarButton v-if="!isMobile" variant="primary" size="small">
-          <template #icon>
-            <div class="i-ep-plus"></div>
-          </template>
-          <span>新建变量</span>
-        </ToolbarButton>
-        <button
-          v-else
-          type="button"
-          class="h-8 w-8 rounded-md border border-light bg-card text-secondary flex-center transition-colors hover:bg-soft hover:text-default"
-          title="导入或导出"
-          aria-label="导入或导出变量"
-        >
-          <span class="i-ep-more-filled"></span>
-        </button>
-        <template #dropdown>
-          <el-dropdown-menu class="modern-dropdown">
-            <el-dropdown-item v-if="!isMobile" command="create">
-              <div class="flex items-center gap-2">
-                <div class="i-ep-plus"></div>
-                手动录入
-              </div>
-            </el-dropdown-item>
-            <el-dropdown-item command="import" divided>
-              <div class="flex items-center gap-2">
-                <div class="i-ep-upload"></div>
-                导入 JSON
-              </div>
-            </el-dropdown-item>
-            <el-dropdown-item command="export">
-              <div class="flex items-center gap-2">
-                <div class="i-ep-download"></div>
-                导出数据
-              </div>
-            </el-dropdown-item>
-          </el-dropdown-menu>
-        </template>
-      </el-dropdown>
+      <el-select
+        v-if="activeTab === 'Script'"
+        :model-value="scopedTaskId"
+        aria-label="筛选关联任务"
+        placeholder="全部关联任务"
+        clearable
+        filterable
+        @update:model-value="emit('select-task', $event)"
+      >
+        <el-option
+          v-for="task in tasks"
+          :key="task.id"
+          :value="task.id"
+          :label="task.name"
+        />
+      </el-select>
+      <span
+        v-if="loading"
+        class="i-ep-loading animate-spin text-primary"
+        role="status"
+        aria-label="正在加载变量"
+      />
     </div>
-  </div>
+    <label class="collection-search">
+      <span class="i-ep-search" aria-hidden="true" />
+      <input
+        :value="searchQuery"
+        type="search"
+        inputmode="search"
+        autocomplete="off"
+        aria-label="搜索变量名或备注"
+        placeholder="搜索变量名或备注"
+        @input="emit('search-input', ($event.target as HTMLInputElement).value)"
+      />
+    </label>
+    <div class="collection-actions">
+      <el-dropdown trigger="click" @command="handleActionCommand">
+        <button
+          type="button"
+          class="collection-icon-button"
+          aria-label="更多变量操作"
+          title="导入或导出变量"
+        >
+          <span class="i-ep-more-filled" />
+        </button>
+        <template #dropdown
+          ><el-dropdown-menu class="modern-dropdown">
+            <el-dropdown-item command="import"
+              ><span class="i-ep-upload mr-2" />导入 JSON</el-dropdown-item
+            >
+            <el-dropdown-item command="export"
+              ><span class="i-ep-download mr-2" />导出变量</el-dropdown-item
+            >
+          </el-dropdown-menu></template
+        >
+      </el-dropdown>
+      <button
+        type="button"
+        class="collection-button is-primary"
+        @click="emit('create')"
+      >
+        <span class="i-ep-plus" />新建变量
+      </button>
+    </div>
+  </header>
 </template>
-
 <script setup lang="ts">
-import { nextTick, ref } from "vue";
-import SegmentedTabs from "../common/SegmentedTabs.vue";
-import ToolbarButton from "../common/ToolbarButton.vue";
-
-const props = defineProps<{
+defineProps<{
   activeTab: string;
-  initialLoading: boolean;
-  isMobile: boolean;
   searchQuery: string;
+  loading: boolean;
+  scopedTaskId: number | null;
+  tasks: { id: number; name: string }[];
 }>();
-
 const emit = defineEmits<{
   (event: "create"): void;
-  (event: "export-json"): void;
-  (event: "import-json"): void;
-  (event: "search"): void;
-  (event: "tab-change"): void;
-  (event: "update:activeTab", tab: string): void;
-  (event: "update:searchQuery", query: string): void;
+  (event: "import"): void;
+  (event: "export"): void;
+  (event: "search-input", query: string): void;
+  (event: "select-scope", scope: "Global" | "Script"): void;
+  (event: "select-task", taskId?: number | null): void;
 }>();
-
-const tabItems = [
-  { label: "脚本变量", value: "Script" },
-  { label: "全局变量", value: "Global" },
+const scopeTabs = [
+  { label: "全局变量", value: "Global" as const },
+  { label: "任务变量", value: "Script" as const },
 ];
-
-const isSearchExpanded = ref(false);
-const searchInputRef = ref<{ focus: () => void } | null>(null);
-
-const expandSearch = () => {
-  isSearchExpanded.value = true;
-  nextTick(() => {
-    searchInputRef.value?.focus();
-  });
-};
-
-const handleSearchInput = (value: string) => {
-  emit("update:searchQuery", value);
-  emit("search");
-};
-
-const handleTabChange = (tab: string) => {
-  emit("update:activeTab", tab);
-  emit("tab-change");
-};
-
-const handleActionCommand = (command: string | number | object) => {
-  if (command === "create") emit("create");
-  else if (command === "import") emit("import-json");
-  else if (command === "export") emit("export-json");
+const handleActionCommand = (command: unknown) => {
+  if (command === "import") emit("import");
+  else if (command === "export") emit("export");
 };
 </script>

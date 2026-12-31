@@ -174,14 +174,10 @@ impl TaskUseCase {
         payload: QuickCreateUrlRequest,
     ) -> Result<tasks::Model> {
         let _mutation_guard = TASK_SCHEDULE_MUTATION_LOCK.lock().await;
-        let url = payload.url;
-        let task = TaskService::quick_create_task_from_url(
-            &self.db,
-            &self.http_client,
-            user.id,
-            url.clone(),
-        )
-        .await?;
+        let url = payload.url.clone();
+        let task =
+            TaskService::quick_create_task_from_url(&self.db, &self.http_client, user.id, payload)
+                .await?;
         if let Err(error) = self.refresh_task_schedule(&task).await {
             return Err(self.rollback_created_task(task.id, true, error).await);
         }

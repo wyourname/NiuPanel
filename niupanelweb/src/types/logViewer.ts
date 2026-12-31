@@ -18,6 +18,7 @@ export type LogUiEvent =
 
 export type LogViewerRef = {
   clear?: () => void;
+  forceUpdate?: () => void;
   init?: (loader: LogFetcher) => Promise<void> | void;
   reset?: () => void;
   scrollToBottom?: () => void;

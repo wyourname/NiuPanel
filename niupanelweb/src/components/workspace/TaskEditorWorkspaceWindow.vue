@@ -1,10 +1,13 @@
 <template>
   <div class="h-full min-h-0 overflow-hidden bg-card">
     <TaskWizard
+      ref="wizardRef"
+      @cancel="workspace.requestCloseWindow(windowId)"
       v-if="mode === 'create' || (mode === 'edit' && task)"
       :key="mode === 'create' ? 'task-create' : `task-edit-${task?.id}`"
       class="h-full"
       :initial-data="wizardInitialData"
+      :source-request="payload.sourceRequest"
       @success="handleTaskWizardSuccess"
     />
 
@@ -27,7 +30,10 @@
       @success="handleVariablesSaved"
     />
 
-    <div v-else-if="mode === 'cron' && task" class="flex h-full min-h-0 flex-col bg-card">
+    <div
+      v-else-if="mode === 'cron' && task"
+      class="flex h-full min-h-0 flex-col bg-card"
+    >
       <div class="min-h-0 flex-1 overflow-y-auto px-5 py-4 custom-scrollbar">
         <section class="space-y-4 border-b border-light/80 pb-5">
           <span class="label-sm">定时表达式 (Cron)</span>
@@ -50,7 +56,9 @@
             >
               <div class="grid gap-4 sm:grid-cols-2">
                 <div>
-                  <span class="mb-2 block text-[11px] font-semibold text-secondary">
+                  <span
+                    class="mb-2 block text-[11px] font-semibold text-secondary"
+                  >
                     开始时间
                   </span>
                   <el-time-picker
@@ -62,7 +70,9 @@
                   />
                 </div>
                 <div>
-                  <span class="mb-2 block text-[11px] font-semibold text-secondary">
+                  <span
+                    class="mb-2 block text-[11px] font-semibold text-secondary"
+                  >
                     结束时间
                   </span>
                   <el-time-picker
@@ -76,7 +86,9 @@
               </div>
 
               <div class="mt-4">
-                <span class="mb-2 block text-[11px] font-semibold text-secondary">
+                <span
+                  class="mb-2 block text-[11px] font-semibold text-secondary"
+                >
                   每日运行次数
                 </span>
                 <el-input-number
@@ -91,7 +103,9 @@
         </section>
       </div>
 
-      <div class="flex h-12 shrink-0 items-center justify-end border-t border-light/80 px-4">
+      <div
+        class="flex h-12 shrink-0 items-center justify-end border-t border-light/80 px-4"
+      >
         <el-button
           type="primary"
           :loading="cronSaving"
@@ -110,8 +124,8 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, watch } from "vue";
-import { ElMessage } from "element-plus";
+import { computed, onUnmounted, ref, watch } from "vue";
+import { ElMessage, ElMessageBox } from "element-plus";
 import * as taskApi from "@/api/tasks";
 import CronInput from "@/components/common/CronInput.vue";
 import TaskDesktopScriptWorkspace from "@/components/tasks/TaskDesktopScriptWorkspace.vue";
@@ -136,6 +150,7 @@ const props = defineProps<{
 
 const taskStore = useTaskStore();
 const workspace = useWorkspaceStore();
+const wizardRef = ref<InstanceType<typeof TaskWizard> | null>(null);
 const task = ref<Task | null>(
   props.payload.task ? { ...props.payload.task } : null,
 );
@@ -156,6 +171,7 @@ const currentScriptTask = ref<Task | null>(task.value);
 const isFileMode = ref(false);
 const editorWordWrap = ref(true);
 const scriptContent = ref("");
+const savedScriptContent = ref("");
 const scriptLoading = ref(false);
 const scriptSaving = ref(false);
 const scriptEditorInstance = ref<TaskScriptEditorRef | null>(null);
@@ -193,6 +209,7 @@ const loadScriptContent = async (sourceTask: Task) => {
 
   try {
     scriptContent.value = await readTaskScriptContent(sourceTask);
+    savedScriptContent.value = scriptContent.value;
   } catch {
     scriptContent.value = "";
     ElMessage.error("加载脚本失败");
@@ -249,6 +266,7 @@ const saveScriptContent = async () => {
 
   try {
     await writeTaskScriptContent(task.value, content, isFileMode.value);
+    savedScriptContent.value = content;
     if (!isFileMode.value) {
       task.value = { ...task.value, command: content };
     }
@@ -287,6 +305,29 @@ const saveCron = async () => {
 const handleVariablesSaved = () => {
   void taskStore.refreshTasks(true);
 };
+
+const unregisterCloseGuard = workspace.registerCloseGuard(
+  props.windowId,
+  async () => {
+    if (wizardRef.value) return wizardRef.value.confirmClose();
+    if (
+      mode.value !== "script" ||
+      scriptContent.value === savedScriptContent.value
+    )
+      return true;
+    try {
+      await ElMessageBox.confirm("放弃未保存的脚本修改？", "关闭脚本", {
+        confirmButtonText: "放弃修改",
+        cancelButtonText: "继续编辑",
+        type: "warning",
+      });
+      return true;
+    } catch {
+      return false;
+    }
+  },
+);
+onUnmounted(unregisterCloseGuard);
 
 const handleTaskWizardSuccess = () => {
   void taskStore.refreshTasks(true);

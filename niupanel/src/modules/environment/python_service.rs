@@ -166,13 +166,14 @@ impl PythonEnvironmentService {
             return Err(AppError::NotFound("Environment not found".to_string()));
         }
 
-        let mirrors = mirrors::python_index(settings).await;
+        let mirrors = mirrors::python_install_and_index(settings).await;
         let env = RuntimeManager::open_python_environment(venv_path, None, Some(mirrors)).await?;
         env.list_packages().await
     }
 
     pub(super) async fn uninstall_package(
         db: &DatabaseConnection,
+        settings: &SettingsService,
         task_manager: &TaskManagerService,
         name: String,
         package: String,
@@ -183,7 +184,8 @@ impl PythonEnvironmentService {
         }
 
         let db = db.clone();
-        let env = RuntimeManager::open_python_environment(venv_path, None, None).await?;
+        let mirrors = mirrors::python_install_and_index(settings).await;
+        let env = RuntimeManager::open_python_environment(venv_path, None, Some(mirrors)).await?;
         let name_clone = name.clone();
         let package_clone = package.clone();
         task_manager

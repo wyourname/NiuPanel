@@ -1,4 +1,13 @@
-import { computed, nextTick, onMounted, onScopeDispose, ref } from "vue";
+import {
+  computed,
+  onActivated,
+  onDeactivated,
+  onMounted,
+  onScopeDispose,
+  ref,
+} from "vue";
+import { getTasks } from "@/api/tasks";
+import type { Task } from "@/types";
 import { getSystemOverview } from "@/api/overview";
 import { useSystemMetrics } from "@/composables/useSystemMetrics";
 import type {
@@ -8,13 +17,11 @@ import type {
   OverviewTaskStats,
 } from "@/types";
 
-type OverviewChartHooks = {
-  initCharts: () => void;
-  updateCharts: () => void;
-};
-
 export function useOverviewData() {
   const loading = ref(true);
+  const loadError = ref(false);
+  const runningTasks = ref<Task[]>([]);
+  const failedTasks = ref<Task[]>([]);
   const stats = ref<OverviewTaskStats>({
     total: 0,
     running: 0,
@@ -35,7 +42,9 @@ export function useOverviewData() {
   const sysInfo = computed<OverviewSystemInfo>(() => ({
     ...overviewInfo.value,
     ...(metrics.value ?? {}),
-    cpu_usage: Number((metrics.value?.cpu_usage ?? overviewInfo.value.cpu_usage).toFixed(1)),
+    cpu_usage: Number(
+      (metrics.value?.cpu_usage ?? overviewInfo.value.cpu_usage).toFixed(1),
+    ),
     network_upload_speed: metrics.value?.network_upload_speed ?? null,
     network_download_speed: metrics.value?.network_download_speed ?? null,
   }));
@@ -47,12 +56,6 @@ export function useOverviewData() {
   });
 
   let pollTimer: ReturnType<typeof setInterval> | null = null;
-  let chartHooks: OverviewChartHooks | null = null;
-
-  const setChartHooks = (hooks: OverviewChartHooks) => {
-    chartHooks = hooks;
-  };
-
   const nextRunTime = computed(() => {
     if (stats.value.next_run === null) return "暂无计划";
 
@@ -69,13 +72,19 @@ export function useOverviewData() {
   const diskPercentage = computed(() =>
     sysInfo.value.disk_total === 0
       ? 0
-      : Math.round((sysInfo.value.disk_used / sysInfo.value.disk_total) * 100)
+      : Math.round((sysInfo.value.disk_used / sysInfo.value.disk_total) * 100),
   );
 
   const loadData = async (isPolling = false) => {
     if (!isPolling) loading.value = true;
     try {
-      const res = await getSystemOverview();
+      const [res, running, failed] = await Promise.all([
+        getSystemOverview(),
+        getTasks(1, 5, undefined, "Running"),
+        getTasks(1, 5, undefined, "Failed"),
+      ]);
+      runningTasks.value = running.data.items;
+      failedTasks.value = failed.data.items;
       const data = res.data;
       stats.value = data.task_stats;
       overviewInfo.value = {
@@ -90,37 +99,43 @@ export function useOverviewData() {
       };
       recentActivity.value = data.recent_activity;
       chartData.value = data.chart_data;
-      if (!loading.value || isPolling) chartHooks?.updateCharts();
+      loadError.value = false;
+    } catch {
+      loadError.value = true;
     } finally {
       if (!isPolling) {
         loading.value = false;
-        void nextTick(() => {
-          chartHooks?.initCharts();
-          chartHooks?.updateCharts();
-        });
       }
     }
   };
 
-  onMounted(() => {
+  const startPolling = () => {
+    if (pollTimer) return;
     void loadData();
     pollTimer = setInterval(() => {
       void loadData(true);
     }, 10000);
-  });
-
-  onScopeDispose(() => {
+  };
+  const stopPolling = () => {
     if (pollTimer) clearInterval(pollTimer);
-  });
+    pollTimer = null;
+  };
+  onMounted(startPolling);
+  onActivated(startPolling);
+  onDeactivated(stopPolling);
+
+  onScopeDispose(stopPolling);
 
   return {
     chartData,
+    runningTasks,
+    failedTasks,
     diskPercentage,
     loadData,
     loading,
+    loadError,
     nextRunTime,
     recentActivity,
-    setChartHooks,
     stats,
     sysInfo,
   };

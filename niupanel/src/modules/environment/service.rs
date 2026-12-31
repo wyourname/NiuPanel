@@ -81,11 +81,12 @@ impl EnvironmentService {
 
     pub async fn uninstall_python_package(
         db: &DatabaseConnection,
+        settings: &SettingsService,
         task_manager: &TaskManagerService,
         name: String,
         package: String,
     ) -> Result<i32> {
-        PythonEnvironmentService::uninstall_package(db, task_manager, name, package).await
+        PythonEnvironmentService::uninstall_package(db, settings, task_manager, name, package).await
     }
 
     pub async fn list_node_packages(settings: &SettingsService, name: &str) -> Result<String> {

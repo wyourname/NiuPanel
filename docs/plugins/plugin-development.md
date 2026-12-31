@@ -593,7 +593,13 @@ discards its worker, and releases its concurrency permits.
 Each action has a manifest-owned timeout between 1 and 180 seconds. Callers
 cannot override it. Request bodies, process output, and each JSON Lines frame
 are limited to 1 MiB. The runtime allows at most 16 concurrent plugin calls
-globally and at most `worker.max` calls per plugin.
+globally and at most `worker.max` calls per plugin worker pool. Calls wait in
+arrival order for capacity instead of immediately failing when the pool is busy.
+Queue waiting has a separate timeout equal to the action timeout; execution
+receives its full timeout after capacity becomes available. A queue timeout
+returns `ConcurrencyLimitExceeded` and means the action has not started.
+Waiting calls do not occupy global execution slots while their plugin is busy.
+Cancellation or stopping the plugin cancels its queued calls as well.
 
 ## Task And External API Calls
 

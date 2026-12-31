@@ -80,7 +80,6 @@
     </template>
 
     <div class="flex-1 flex flex-col bg-[var(--editor-bg)] overflow-hidden">
-      <LogConnectionStatus :state="connectionState" @retry="emit('retry-connection')" />
       <div class="flex-1 overflow-hidden relative z-10">
         <div
           v-show="showTimeline"
@@ -152,7 +151,6 @@
 
 <script setup lang="ts">
 import { ref, toRef } from "vue";
-import LogConnectionStatus from "@/components/common/LogConnectionStatus.vue";
 import type { LogConnectionState } from "@/utils/logConnection";
 import MobileLogViewer from "../common/MobileLogViewer.vue";
 import { useTaskLogViewerBridge } from "../../composables/useTaskLogViewerBridge";

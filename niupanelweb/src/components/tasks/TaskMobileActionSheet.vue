@@ -8,12 +8,18 @@
   >
     <template #title>
       <div class="flex min-w-0 items-center gap-2">
-        <div class="accent-subtle h-8 w-8 shrink-0 rounded-md text-base flex-center">
+        <div
+          class="accent-subtle h-8 w-8 shrink-0 rounded-md text-base flex-center"
+        >
           <span :class="task ? getEnvIcon(task) : 'i-ep-document'"></span>
         </div>
         <div class="min-w-0">
-          <div class="truncate text-[13px] font-bold text-default">{{ task?.name || "任务操作" }}</div>
-          <div class="truncate text-[10px] font-medium text-muted">任务 ID：#{{ task?.id }}</div>
+          <div class="truncate text-[13px] font-bold text-default">
+            {{ task?.name || "任务操作" }}
+          </div>
+          <div class="truncate text-[10px] font-medium text-muted">
+            任务 ID：#{{ task?.id }}
+          </div>
         </div>
       </div>
     </template>
@@ -68,18 +74,6 @@ const actions = computed(() => [
     command: props.task?.enabled ? ("disable" as const) : ("enable" as const),
     icon: props.task?.enabled ? "i-ep-turn-off" : "i-ep-open",
     color: props.task?.enabled ? "text-amber-500" : "text-emerald-500",
-  },
-  {
-    label: "查看日志",
-    command: "logs" as const,
-    icon: "i-ep-document",
-    color: "text-blue-500",
-  },
-  {
-    label: "编辑任务",
-    command: "edit" as const,
-    icon: "i-ep-edit",
-    color: "text-amber-500",
   },
   {
     label: "编辑脚本",

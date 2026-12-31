@@ -124,7 +124,7 @@ for (const [architecture, target] of [
   ['armv7', 'armv7-unknown-linux-musleabihf']
 ]) {
   const asset = core.assets?.[architecture]
-  // Continue verifying ARMv7 when present in a legacy release.
+  // ARMv7 is built in Core releases; keep optional check for earlier two-architecture indexes.
   if (architecture === 'armv7' && !asset) continue
   validateAsset(asset, `Core ${architecture}`)
   if (asset.name !== `niupanel_linux_${architecture}.tar.gz`) {

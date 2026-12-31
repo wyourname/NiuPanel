@@ -223,10 +223,13 @@ mod tests {
     #[tokio::test]
     async fn execute_checked_reports_stdout_only_failures() {
         let mut command = Command::new("sh");
-        command.args(["-c", "printf '[ERR_PNPM_TEST] runtime failed\\n'; exit 7"]);
+        command.args([
+            "-c",
+            "printf '[ERR_RUNTIME_TEST] runtime failed\\n'; exit 7",
+        ]);
 
         let error = command
-            .execute_checked("pnpm runtime set node")
+            .execute_checked("runtime install")
             .await
             .expect_err("command should fail");
 
@@ -236,9 +239,9 @@ mod tests {
                 exit_code,
                 stderr,
             } => {
-                assert_eq!(command, "pnpm runtime set node");
+                assert_eq!(command, "runtime install");
                 assert_eq!(exit_code, Some(7));
-                assert_eq!(stderr, "stdout:\n[ERR_PNPM_TEST] runtime failed");
+                assert_eq!(stderr, "stdout:\n[ERR_RUNTIME_TEST] runtime failed");
             }
             other => panic!("unexpected error: {other:?}"),
         }

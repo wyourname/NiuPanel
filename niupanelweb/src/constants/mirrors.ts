@@ -6,10 +6,12 @@ export const PYTHON_MIRRORS = [
   { name: '豆瓣源', url: 'https://pypi.douban.com/simple' },
 ]
 
-export const UV_PYTHON_MIRRORS = [
+export const PYTHON_RUNTIME_MIRRORS = [
   { name: '官方源', url: 'https://github.com/astral-sh/python-build-standalone/releases/download/' },
   { name: 'gh-proxy (推荐)', url: 'https://gh-proxy.com/https://github.com/astral-sh/python-build-standalone/releases/download/' },
 ]
+
+export const UV_PYTHON_MIRRORS = PYTHON_RUNTIME_MIRRORS
 
 export const NODE_MIRRORS = [
   { name: '官方源', url: 'https://registry.npmjs.org/' },
@@ -18,11 +20,12 @@ export const NODE_MIRRORS = [
 ]
 
 export const SHELL_MIRRORS = [
-  { name: '官方源', url: 'http://deb.debian.org/debian' },
-  { name: '清华源', url: 'https://mirrors.tuna.tsinghua.edu.cn/debian/' },
-  { name: '阿里源', url: 'https://mirrors.aliyun.com/debian/' },
-  { name: '中科大', url: 'https://mirrors.ustc.edu.cn/debian/' },
-  { name: '华为源', url: 'https://repo.huaweicloud.com/debian/' },
+  { name: '官方源', url: 'https://deb.debian.org/debian' },
+  { name: '清华源', url: 'https://mirrors.tuna.tsinghua.edu.cn/debian' },
+  { name: '阿里源', url: 'https://mirrors.aliyun.com/debian' },
+  { name: '中科大源', url: 'https://mirrors.ustc.edu.cn/debian' },
+  { name: '华为源', url: 'https://repo.huaweicloud.com/debian' },
+  { name: '腾讯源', url: 'https://mirrors.cloud.tencent.com/debian' },
 ]
 
 export const NODE_DIST_MIRRORS = [

@@ -44,16 +44,13 @@ export const taskBulkCommands = [
 export type TaskBulkCommand = (typeof taskBulkCommands)[number];
 export const isTaskBulkCommand = createCommandGuard(taskBulkCommands);
 
-export const taskBulkMoreCommands = [
-  "resume",
-  "unpin",
-  "delete",
-] as const;
+export const taskBulkMoreCommands = ["resume", "unpin", "delete"] as const;
 
 export type TaskBulkMoreCommand = (typeof taskBulkMoreCommands)[number];
 export const isTaskBulkMoreCommand = createCommandGuard(taskBulkMoreCommands);
 
 export const taskContextCommands = [
+  "new_log_window",
   "enable",
   "disable",
   "run",

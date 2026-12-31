@@ -7,7 +7,11 @@ use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
 use tokio::time::timeout;
 use tokio_rustls::TlsConnector;
-use tokio_rustls::rustls::{ClientConfig, RootCertStore, pki_types::ServerName};
+use tokio_rustls::rustls::{
+    ClientConfig, RootCertStore,
+    crypto::{CryptoProvider, aws_lc_rs},
+    pki_types::ServerName,
+};
 use tokio_tungstenite::tungstenite::client::IntoClientRequest;
 use tokio_tungstenite::tungstenite::http::HeaderValue;
 use webpki_roots::TLS_SERVER_ROOTS;
@@ -47,7 +51,12 @@ pub async fn start_server(
     let mut root_cert_store = RootCertStore::empty();
     root_cert_store.extend(TLS_SERVER_ROOTS.iter().cloned());
 
-    let client_config = ClientConfig::builder()
+    let provider = CryptoProvider::get_default()
+        .cloned()
+        .unwrap_or_else(|| Arc::new(aws_lc_rs::default_provider()));
+    let client_config = ClientConfig::builder_with_provider(provider)
+        .with_safe_default_protocol_versions()
+        .map_err(|e| Errors::TlsError(e.to_string()))?
         .with_root_certificates(root_cert_store)
         .with_no_client_auth();
 

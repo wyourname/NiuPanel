@@ -1,4 +1,4 @@
-import { reactive } from "vue";
+import { onScopeDispose, reactive, ref } from "vue";
 import { ElMessage } from "element-plus";
 import useClipboard from "vue-clipboard3";
 import type { useHaptics } from "./useHaptics";
@@ -14,11 +14,16 @@ export function useVariableValueVisibility({
 }: UseVariableValueVisibilityOptions) {
   const visibleValues = reactive<Record<number, boolean>>({});
   const loadingValues = reactive<Record<number, boolean>>({});
+  const copiedId = ref<number | null>(null);
+  let copyResetTimer: ReturnType<typeof setTimeout> | undefined;
   const { toClipboard } = useClipboard();
 
   const isValueVisible = (id: number) => !!visibleValues[id];
   const isValueLoading = (id: number) => !!loadingValues[id];
+  const isValueCopied = (id: number) => copiedId.value === id;
   const resetValueVisibility = () => {
+    clearTimeout(copyResetTimer);
+    copiedId.value = null;
     for (const id of Object.keys(visibleValues)) {
       delete visibleValues[Number(id)];
     }
@@ -49,14 +54,24 @@ export function useVariableValueVisibility({
       haptics.impact();
       const value = await resolveValue(id);
       await toClipboard(value);
+      copiedId.value = id;
+      clearTimeout(copyResetTimer);
+      copyResetTimer = setTimeout(() => {
+        if (copiedId.value === id) copiedId.value = null;
+      }, 1600);
       ElMessage.success("已复制");
     } catch {
       ElMessage.error("复制失败");
     }
   };
 
+  onScopeDispose(() => {
+    clearTimeout(copyResetTimer);
+  });
+
   return {
     copyValue,
+    isValueCopied,
     isValueLoading,
     isValueVisible,
     resetValueVisibility,

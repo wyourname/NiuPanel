@@ -15,7 +15,7 @@ chrono = { workspace = true }
 hex = "0.4.3"
 nix = { workspace = true }
 nanoid = { workspace = true }
-sha2 = "0.11.0"
+sha2 = "0.11.3"
 semver = { workspace = true }
 tokio = { workspace = true }
 

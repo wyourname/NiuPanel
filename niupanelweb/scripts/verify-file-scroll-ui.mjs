@@ -48,7 +48,24 @@ const workspaceStore = readFileSync(
   "utf8",
 );
 
+const fileSortMenu = readFileSync(
+  resolve(root, "src/views/modules/file/components/FileSortMenu.vue"),
+  "utf8",
+);
 const checks = [
+  [
+    "desktop sorting lives in the file header, with the same control available in grid view",
+    desktopList.includes('<FileSortMenu v-model:sort-mode="sortValue"') &&
+      desktopList.includes('aria-label="按名称排序"') &&
+      desktopList.includes('aria-label="按大小排序"') &&
+      fileSortMenu.includes("FILE_SORT_OPTIONS") &&
+      toolbar.includes("viewMode === 'grid'") && toolbar.includes("<FileSortMenu"),
+  ],
+  [
+    "file location precedes search and desktop sorting does not duplicate the header",
+    toolbar.indexOf("file-toolbar-context") < toolbar.indexOf('class="collection-search"') &&
+      /<el-dropdown\s+v-if="isMobile"[\s\S]*?@command="handleDirectoryTools"/.test(toolbar),
+  ],
   [
     "desktop list parent preserves a flex height chain",
     /<section\s+class="[^"]*\bflex\b[^"]*\bmin-h-0\b[^"]*\bflex-1\b[^"]*\bflex-col\b[^"]*\boverflow-hidden\b[^"]*"/.test(

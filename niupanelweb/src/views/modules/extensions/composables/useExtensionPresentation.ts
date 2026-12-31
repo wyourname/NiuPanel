@@ -23,7 +23,9 @@ type ExtensionPresentationOptions = {
   isDark: () => boolean;
 };
 
-export function useExtensionPresentation(options: ExtensionPresentationOptions) {
+export function useExtensionPresentation(
+  options: ExtensionPresentationOptions,
+) {
   const allPlugins = computed<ManagedPlugin[]>(() =>
     options.installedPluginRecords.value.map((record) => ({ record })),
   );
@@ -77,15 +79,6 @@ export function useExtensionPresentation(options: ExtensionPresentationOptions) 
   const enabledCount = computed(
     () => allPlugins.value.filter((item) => item.record.enabled).length,
   );
-  const appCount = computed(
-    () =>
-      allPlugins.value.filter((item) => item.record.manifest.ui?.enabled).length,
-  );
-  const themeCount = computed(
-    () =>
-      allPlugins.value.filter((item) => item.record.manifest.theme?.enabled)
-        .length,
-  );
   const themeSwatches = (theme: PluginThemeRecord) => {
     const palette = options.isDark() ? theme.theme.dark : theme.theme.light;
     return [
@@ -138,8 +131,6 @@ export function useExtensionPresentation(options: ExtensionPresentationOptions) 
     marketVisiblePlugins,
     marketVisibleUpdates,
     enabledCount,
-    appCount,
-    themeCount,
     themeSwatches,
     healthByPlugin,
     pluginHealthReport,

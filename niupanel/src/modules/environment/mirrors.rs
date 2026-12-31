@@ -21,12 +21,6 @@ pub(super) async fn python_install(settings: &SettingsService) -> HashMap<String
     mirrors
 }
 
-pub(super) async fn python_index(settings: &SettingsService) -> HashMap<String, String> {
-    let mut mirrors = HashMap::new();
-    insert_setting_mirror(settings, &mut mirrors, UV_PYPI_MIRROR, UV_INDEX_URL_ENV).await;
-    mirrors
-}
-
 pub(super) async fn python_install_and_index(
     settings: &SettingsService,
 ) -> HashMap<String, String> {

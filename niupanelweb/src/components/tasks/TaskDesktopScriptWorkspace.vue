@@ -1,36 +1,18 @@
 <template>
   <div
-    class="full flex min-h-0 flex-col overflow-hidden bg-[#0b111c]"
+    class="full flex min-h-0 flex-col overflow-hidden bg-[var(--editor-bg)]"
     v-loading="loading"
   >
     <div
-      class="flex h-10 shrink-0 items-center justify-between gap-3 border-b border-white/8 bg-[#0f1724] px-3"
+      class="flex h-10 shrink-0 items-center justify-between gap-3 border-b border-light bg-[var(--editor-toolbar-bg)] px-3"
     >
-      <div class="flex min-w-0 items-center gap-2">
-        <div
-          class="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-sky-400/20 bg-sky-400/10 text-sky-300"
-        >
-          <div class="i-ep-document text-sm"></div>
-        </div>
-        <div class="min-w-0">
-          <div class="truncate text-[13px] font-bold text-slate-100">
-            {{ editorTitle }}
-          </div>
-          <div
-            v-if="editorMeta"
-            class="truncate font-mono text-[10px] font-semibold text-slate-400"
-          >
-            {{ editorMeta }}
-          </div>
-        </div>
-      </div>
+      <code
+        class="min-w-0 truncate text-xs text-secondary"
+        :title="editorMeta"
+        >{{ editorMeta || "执行命令" }}</code
+      >
 
       <div class="flex shrink-0 items-center gap-2">
-        <span
-          class="rounded-md border border-white/8 bg-white/6 px-1.5 py-0.5 font-mono text-[10px] font-bold text-slate-300"
-        >
-          {{ language }}
-        </span>
         <el-button
           type="primary"
           size="small"
@@ -45,11 +27,11 @@
       </div>
     </div>
 
-    <div class="min-h-0 flex-1 overflow-hidden bg-[#0b111c]">
+    <div class="min-h-0 flex-1 overflow-hidden bg-[var(--editor-bg)]">
       <VueMonacoEditor
         :key="'editor-' + language"
         v-model:value="contentValue"
-        theme="vs-dark"
+        :theme="app.isDark ? 'vs-dark' : 'vs'"
         :language="language"
         :options="options"
         class="h-full w-full"
@@ -60,6 +42,7 @@
 </template>
 
 <script setup lang="ts">
+import { useAppStore } from "@/stores/app";
 import { computed } from "vue";
 import type { Task } from "@/types";
 import { createAsyncMonacoEditor } from "@/utils/monaco";
@@ -69,6 +52,7 @@ import type {
 } from "../../composables/taskPageTypes";
 
 const VueMonacoEditor = createAsyncMonacoEditor();
+const app = useAppStore();
 
 const props = defineProps<{
   content: string;
@@ -89,8 +73,6 @@ const contentValue = computed({
   get: () => props.content,
   set: (value: string) => emit("update:content", value),
 });
-
-const editorTitle = computed(() => props.task?.name || "脚本");
 
 const editorMeta = computed(() => {
   const path = props.task?.path?.trim();

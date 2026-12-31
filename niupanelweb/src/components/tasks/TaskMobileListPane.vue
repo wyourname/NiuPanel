@@ -1,6 +1,7 @@
 <template>
-  <div class="flex-1 flex flex-col overflow-hidden relative">
-    <div class="flex flex-col shrink-0 bg-card border-b border-base z-20">
+  <div class="task-mobile-desk flex-1 flex flex-col overflow-hidden relative">
+    <h1 class="sr-only">任务</h1>
+    <div class="flex flex-col shrink-0 bg-card border-b border-light z-20 pt-2">
       <div class="flex h-12 items-center justify-between gap-2 px-3">
         <label
           class="flex h-11 min-w-0 flex-1 items-center rounded-md border border-light bg-base px-2.5 transition-colors focus-within:border-primary/50 focus-within:bg-card"
@@ -26,16 +27,49 @@
           class="accent-subtle h-11 w-11 shrink-0 rounded-md flex-center transition-[filter,box-shadow] duration-200 hover:brightness-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/25"
           title="新建任务"
           aria-label="新建任务"
-          @click="emit('open-create-sheet')"
+          @click="emit('create')"
         >
           <span class="i-ep-plus text-[17px]"></span>
         </button>
+        <el-dropdown
+          v-if="!selectionMode"
+          trigger="click"
+          @command="handleSecondaryCommand"
+        >
+          <button
+            type="button"
+            class="h-11 w-11 shrink-0 rounded-md text-secondary flex-center hover:bg-soft"
+            aria-label="任务操作"
+          >
+            <span class="i-ep-more-filled"></span>
+          </button>
+          <template #dropdown>
+            <el-dropdown-menu class="modern-dropdown">
+              <el-dropdown-item command="import">
+                <span class="i-ep-link mr-2 text-secondary" aria-hidden="true"></span>从 URL 导入
+              </el-dropdown-item>
+              <el-dropdown-item command="select">
+                <span class="i-ep-finished mr-2 text-secondary" aria-hidden="true"></span>批量选择
+              </el-dropdown-item>
+            </el-dropdown-menu>
+          </template>
+        </el-dropdown>
+        <button
+          v-else
+          type="button"
+          class="h-11 shrink-0 px-2 text-sm text-primary"
+          @click="emit('cancel-selection')"
+        >
+          取消
+        </button>
       </div>
-      <div class="flex items-center gap-1 overflow-x-auto no-scrollbar w-full px-3 pb-2">
+      <div
+        class="flex items-center gap-1 overflow-x-auto no-scrollbar w-full px-3 pb-2"
+      >
         <button
           v-for="item in statusPills"
           :key="item.value"
-          class="h-11 shrink-0 px-2.5 rounded-md text-[11px] font-semibold transition-colors border-none outline-none"
+          class="h-11 shrink-0 px-2.5 rounded-md text-[12px] font-semibold transition-colors border-none outline-none"
           :class="
             statusValue === item.value
               ? 'accent-subtle'
@@ -43,19 +77,31 @@
           "
           @click="statusValue = item.value"
         >
-          {{
-            {
-              all: "全部",
-              Running: "活跃",
-              Paused: "暂停",
-              Stopped: "停止",
-              Failed: "失败",
-            }[item.value] || item.label
-          }}
-          <span class="ml-1 opacity-60">{{ statusCount(item.value) }}</span>
+          {{ item.label }}
         </button>
       </div>
     </div>
+
+    <div
+      v-if="selectionMode"
+      class="task-mobile-selection-banner flex min-h-11 shrink-0 items-center justify-between gap-2 border-b border-[var(--accent-subtle-border)] bg-[var(--accent-subtle-bg)] px-3"
+    >
+      <span
+        class="text-xs font-semibold tabular-nums text-[var(--accent-subtle-text)]"
+      >
+        {{ selectedIds.length ? `已选 ${selectedIds.length} 项` : "点击任务以多选" }}
+      </span>
+      <button
+        type="button"
+        class="min-h-11 rounded-md px-2 text-xs font-semibold text-primary disabled:opacity-45"
+        :disabled="!tasks.length"
+        @click="emit('select-all')"
+      >
+        {{ isAllSelected ? "取消全选" : "全选" }}
+      </button>
+    </div>
+
+    <TaskSavedViews v-model:query="searchValue" v-model:status="statusValue" />
 
     <div class="flex-1 relative flex flex-col min-h-0">
       <div v-if="loading && totalTasks === 0" class="h-full p-4">
@@ -64,13 +110,21 @@
       <div v-else class="h-full">
         <PullToRefresh :on-refresh="refreshTasks" :disabled="false">
           <TaskCardList
+            :filtered="Boolean(searchValue || statusValue !== 'all')"
+            @create="emit('create')"
+            @clear-filter="
+              searchValue = '';
+              statusValue = 'all';
+            "
             :tasks="tasks"
             :selected-tasks="selectedTasks"
             :selection-mode="selectionMode"
             :loading="loading"
             :no-more="noMore"
             @load-more="emit('load-more')"
-            @selection-change="(task, selected) => emit('selection-change', task, selected)"
+            @selection-change="
+              (task, selected) => emit('selection-change', task, selected)
+            "
             @run="emit('run', $event)"
             @stop="emit('stop', $event)"
             @pause="emit('pause', $event)"
@@ -83,7 +137,9 @@
             @edit="emit('edit', $event)"
             @share="emit('share', $event)"
             @logs="emit('logs', $event)"
-            @toggle-enable="(task, enabled) => emit('toggle-enable', task, enabled)"
+            @toggle-enable="
+              (task, enabled) => emit('toggle-enable', task, enabled)
+            "
             @edit-variables="emit('edit-variables', $event)"
             @more-actions="emit('more-actions', $event)"
             @enter-selection="emit('enter-selection', $event)"
@@ -104,31 +160,31 @@
       <template #more>
         <el-dropdown-item command="resume">
           <div class="flex items-center gap-2">
-            <div class="i-ep-refresh text-blue-500"></div>
+            <div class="i-ep-refresh text-secondary"></div>
             恢复运行
           </div>
         </el-dropdown-item>
         <el-dropdown-item command="share">
-          <div class="flex items-center gap-2 text-purple-500">
-            <div class="i-ep-share"></div>
+          <div class="flex items-center gap-2">
+            <div class="i-ep-share text-secondary"></div>
             分享选中
           </div>
         </el-dropdown-item>
         <el-dropdown-item command="pin">
-          <div class="flex items-center gap-2 text-yellow-500">
-            <div class="i-ep-top"></div>
+          <div class="flex items-center gap-2">
+            <div class="i-ep-top text-secondary"></div>
             批量置顶
           </div>
         </el-dropdown-item>
         <el-dropdown-item command="unpin">
-          <div class="flex items-center gap-2 text-orange-500">
-            <div class="i-ep-bottom"></div>
+          <div class="flex items-center gap-2">
+            <div class="i-ep-bottom text-secondary"></div>
             取消置顶
           </div>
         </el-dropdown-item>
-        <el-dropdown-item command="enable">
-          <div class="flex items-center gap-2 text-emerald-500">
-            <div class="i-ep-check"></div>
+        <el-dropdown-item command="enable" divided>
+          <div class="flex items-center gap-2">
+            <div class="i-ep-check text-secondary"></div>
             批量启用
           </div>
         </el-dropdown-item>
@@ -140,11 +196,11 @@
         </el-dropdown-item>
       </template>
     </MobileSelectionBar>
-
   </div>
 </template>
 
 <script setup lang="ts">
+import TaskSavedViews from "./TaskSavedViews.vue";
 import { computed } from "vue";
 import type { Task } from "@/types";
 import {
@@ -157,7 +213,6 @@ import PullToRefresh from "../common/PullToRefresh.vue";
 import TaskCardList from "./TaskCardList.vue";
 
 const props = defineProps<{
-  allTasks: Task[];
   isAllSelected: boolean;
   loading: boolean;
   noMore: boolean;
@@ -178,7 +233,7 @@ const emit = defineEmits<{
   (event: "bulk-run"): void;
   (event: "bulk-stop"): void;
   (event: "cancel-selection"): void;
-  (event: "create"): void;
+
   (event: "delete", id: number): void;
   (event: "disable", id: number): void;
   (event: "edit", task: Task): void;
@@ -189,7 +244,9 @@ const emit = defineEmits<{
   (event: "load-more"): void;
   (event: "logs", task: Task): void;
   (event: "more-actions", task: Task): void;
-  (event: "open-create-sheet"): void;
+  (event: "create"): void;
+  (event: "quick-create"): void;
+  (event: "start-selection"): void;
   (event: "pause", id: number): void;
   (event: "pin", id: number): void;
   (event: "resume", id: number): void;
@@ -210,6 +267,11 @@ const handleBulkCommand = (command: unknown) => {
   }
 };
 
+const handleSecondaryCommand = (command: string) => {
+  if (command === "import") emit("quick-create");
+  else emit("start-selection");
+};
+
 const searchValue = computed({
   get: () => props.searchQuery,
   set: (value: string) => emit("update:searchQuery", value),
@@ -220,20 +282,17 @@ const statusValue = computed({
   set: (value: string) => emit("update:statusFilter", value),
 });
 
-const statusCount = (status: string) =>
-  status === "all" ? props.allTasks.length : props.allTasks.filter((task) => task.status === status).length;
-
 const mobileActions = [
-  { command: 'run', label: '运行', icon: 'i-ep-video-play' },
-  { command: 'pause', label: '暂停', icon: 'i-ep-video-pause' },
-  { command: 'stop', label: '停止', icon: 'i-ep-switch-button' },
-  { command: 'delete', label: '删除', icon: 'i-ep-delete', danger: true },
+  { command: "run", label: "运行", icon: "i-ep-video-play" },
+  { command: "pause", label: "暂停", icon: "i-ep-video-pause" },
+  { command: "stop", label: "停止", icon: "i-ep-switch-button" },
+  { command: "delete", label: "删除", icon: "i-ep-delete", danger: true },
 ];
 const handleSelectionCommand = (command: string) => {
-  if (command === 'run') emit('bulk-run');
-  else if (command === 'pause') emit('bulk-pause');
-  else if (command === 'stop') emit('bulk-stop');
-  else if (command === 'delete') emit('bulk-delete');
+  if (command === "run") emit("bulk-run");
+  else if (command === "pause") emit("bulk-pause");
+  else if (command === "stop") emit("bulk-stop");
+  else if (command === "delete") emit("bulk-delete");
   else handleBulkCommand(command);
 };
 </script>
@@ -241,6 +300,6 @@ const handleSelectionCommand = (command: string) => {
 <style scoped>
 .task-mobile-search-input::placeholder {
   color: var(--text-muted);
-  opacity: 0.6;
+  opacity: 0.7;
 }
 </style>

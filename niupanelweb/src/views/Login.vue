@@ -5,7 +5,6 @@
         <img src="/favicon.png" alt="NiuPanel" class="h-8 w-8 rounded-md" />
         <div>
           <div class="text-sm font-semibold text-default">NiuPanel</div>
-          <div class="text-[11px] text-muted">面板控制台</div>
         </div>
       </div>
       <button

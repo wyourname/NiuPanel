@@ -9,18 +9,18 @@ export const ENV_LANGUAGE_MAP: Record<string, string> = {
 };
 
 export const statusPills = [
-  { label: "All", value: "all" },
-  { label: "Active", value: "Running" },
-  { label: "Paused", value: "Paused" },
-  { label: "Stopped", value: "Stopped" },
-  { label: "Failed", value: "Failed" },
+  { label: "全部", value: "all" },
+  { label: "运行中", value: "Running" },
+  { label: "已暂停", value: "Paused" },
+  { label: "已停止", value: "Stopped" },
+  { label: "失败", value: "Failed" },
 ];
 
 export const detailTabs = [
-  { label: "Console", value: "log", icon: "i-ep-terminal" },
-  { label: "Vars", value: "var", icon: "i-ep-key" },
-  { label: "Editor", value: "script", icon: "i-ep-edit-pen" },
-  { label: "Info", value: "info", icon: "i-ep-info-filled" },
+  { label: "日志", value: "log", icon: "i-carbon-terminal" },
+  { label: "变量", value: "var", icon: "i-ep-key" },
+  { label: "脚本", value: "script", icon: "i-ep-edit-pen" },
+  { label: "详情", value: "info", icon: "i-ep-info-filled" },
 ];
 
 export const getStatusLabel = (status: string | undefined): string => {

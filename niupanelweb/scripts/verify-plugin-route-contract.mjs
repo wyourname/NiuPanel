@@ -22,9 +22,36 @@ for (const relativePath of files) {
   }
 }
 
+const applicationEntries = [
+  "src/views/modules/Apps.vue",
+  "src/views/modules/extensions/composables/useExtensionManager.ts",
+];
+for (const relativePath of applicationEntries) {
+  const content = readFileSync(resolve(root, relativePath), "utf8");
+  if (!content.includes("pluginPageLocation")) {
+    failures.push(
+      `${relativePath} must use a panel plugin location, not an internal plugin path`,
+    );
+  }
+}
+
+const agentsGateway = readFileSync(
+  resolve(root, "src/views/modules/AgentsGateway.vue"),
+  "utf8",
+);
+if (!agentsGateway.includes('router.push({ name: "extensions" })')) {
+  failures.push(
+    "the Agents fallback must open the extensions module, not a removed settings tab",
+  );
+}
+
 if (failures.length > 0) {
-  console.error(`Plugin route contract verification failed:\n- ${failures.join("\n- ")}`);
+  console.error(
+    `Plugin route contract verification failed:\n- ${failures.join("\n- ")}`,
+  );
   process.exit(1);
 }
 
-console.log(`Plugin route contract verification passed (${files.length} files).`);
+console.log(
+  `Plugin route contract verification passed (${files.length + applicationEntries.length} files).`,
+);

@@ -3,7 +3,6 @@ use super::*;
 #[derive(Clone)]
 pub struct PluginProcessRuntime {
     pools: Arc<Mutex<HashMap<String, Arc<ProcessWorkerPool>>>>,
-    plugin_limits: Arc<Mutex<HashMap<String, Arc<Semaphore>>>>,
     global_limit: Arc<Semaphore>,
 }
 
@@ -11,7 +10,6 @@ impl Default for PluginProcessRuntime {
     fn default() -> Self {
         Self {
             pools: Arc::new(Mutex::new(HashMap::new())),
-            plugin_limits: Arc::new(Mutex::new(HashMap::new())),
             global_limit: Arc::new(Semaphore::new(MAX_CONCURRENT_PLUGIN_INVOCATIONS)),
         }
     }
@@ -27,8 +25,8 @@ impl PluginProcessRuntime {
         spec: ProcessPluginSpec,
         request: PluginInvokeRequest,
     ) -> Result<PluginInvokeResponse> {
-        let _permits = self.acquire_invocation_permits(&spec).await?;
-        invoke_single_shot(spec, request).await
+        self.invoke_single_shot_cancellable(spec, request, CancellationToken::new())
+            .await
     }
 
     pub async fn invoke_single_shot_cancellable(
@@ -37,12 +35,13 @@ impl PluginProcessRuntime {
         request: PluginInvokeRequest,
         cancellation: CancellationToken,
     ) -> Result<PluginInvokeResponse> {
-        let _permits = self
-            .acquire_invocation_permits_cancellable(&spec, &cancellation)
+        let permits = self
+            .acquire_invocation_permits(&spec, &request, &cancellation)
             .await?;
         tokio::select! {
             biased;
             _ = cancellation.cancelled() => Err(AppError::Cancelled),
+            _ = permits.pool.stopped.cancelled() => Err(AppError::Cancelled),
             result = invoke_single_shot(spec, request) => result,
         }
     }
@@ -56,23 +55,8 @@ impl PluginProcessRuntime {
     where
         F: Fn(ProcessPluginToolCall) -> PluginToolFuture + Send + Sync,
     {
-        let _permits = self.acquire_invocation_permits(&spec).await?;
-        let key = process_pool_key(&spec);
-        let pool = {
-            let mut pools = self.pools.lock().await;
-            pools
-                .entry(key)
-                .or_insert_with(|| Arc::new(ProcessWorkerPool::new(spec.clone())))
-                .clone()
-        };
-        pool.invoke(
-            request,
-            &tool_handler,
-            false,
-            &|_| Box::pin(async { Ok(()) }),
-            CancellationToken::new(),
-        )
-        .await
+        self.invoke_json_lines_cancellable(spec, request, tool_handler, CancellationToken::new())
+            .await
     }
 
     pub async fn invoke_json_lines_cancellable<F>(
@@ -85,25 +69,19 @@ impl PluginProcessRuntime {
     where
         F: Fn(ProcessPluginToolCall) -> PluginToolFuture + Send + Sync,
     {
-        let _permits = self
-            .acquire_invocation_permits_cancellable(&spec, &cancellation)
+        let permits = self
+            .acquire_invocation_permits(&spec, &request, &cancellation)
             .await?;
-        let key = process_pool_key(&spec);
-        let pool = {
-            let mut pools = self.pools.lock().await;
-            pools
-                .entry(key)
-                .or_insert_with(|| Arc::new(ProcessWorkerPool::new(spec.clone())))
-                .clone()
-        };
-        pool.invoke(
-            request,
-            &tool_handler,
-            false,
-            &|_| Box::pin(async { Ok(()) }),
-            cancellation,
-        )
-        .await
+        permits
+            .pool
+            .invoke(
+                request,
+                &tool_handler,
+                false,
+                &|_| Box::pin(async { Ok(()) }),
+                cancellation,
+            )
+            .await
     }
 
     pub async fn invoke_json_lines_streaming<F, S>(
@@ -118,18 +96,12 @@ impl PluginProcessRuntime {
         F: Fn(ProcessPluginToolCall) -> PluginToolFuture + Send + Sync,
         S: Fn(ProcessPluginStreamEvent) -> PluginStreamFuture + Send + Sync,
     {
-        let _permits = self
-            .acquire_invocation_permits_cancellable(&spec, &cancellation)
+        let permits = self
+            .acquire_invocation_permits(&spec, &request, &cancellation)
             .await?;
-        let key = process_pool_key(&spec);
-        let pool = {
-            let mut pools = self.pools.lock().await;
-            pools
-                .entry(key)
-                .or_insert_with(|| Arc::new(ProcessWorkerPool::new(spec.clone())))
-                .clone()
-        };
-        pool.invoke(request, &tool_handler, true, &stream_handler, cancellation)
+        permits
+            .pool
+            .invoke(request, &tool_handler, true, &stream_handler, cancellation)
             .await
     }
 
@@ -145,9 +117,6 @@ impl PluginProcessRuntime {
             }
         }
         pools.retain(|key, _| !key.starts_with(&prefix));
-        drop(pools);
-        let mut limits = self.plugin_limits.lock().await;
-        limits.retain(|key, _| !key.starts_with(&format!("{plugin_id}@")));
     }
 
     pub async fn stop_worker_pool(&self, spec: &ProcessPluginSpec) {
@@ -158,68 +127,66 @@ impl PluginProcessRuntime {
             workers.total = workers.total.saturating_sub(workers.idle.len());
             workers.idle.clear();
         }
-        self.plugin_limits.lock().await.remove(&key);
     }
 
     async fn acquire_invocation_permits(
         &self,
         spec: &ProcessPluginSpec,
-    ) -> Result<(OwnedSemaphorePermit, OwnedSemaphorePermit)> {
-        let global = self.global_limit.clone().try_acquire_owned().map_err(|_| {
-            AppError::ConcurrencyLimitExceeded(format!(
-                "At most {MAX_CONCURRENT_PLUGIN_INVOCATIONS} plugin actions may run concurrently"
-            ))
-        })?;
-        let key = process_pool_key(spec);
-        let limit = {
-            let mut limits = self.plugin_limits.lock().await;
-            limits
-                .entry(key)
-                .or_insert_with(|| Arc::new(Semaphore::new(spec.worker.max)))
-                .clone()
-        };
-        let plugin = limit.try_acquire_owned().map_err(|_| {
-            AppError::ConcurrencyLimitExceeded(format!(
-                "Plugin '{}' allows at most {} concurrent actions",
-                spec.plugin_id, spec.worker.max
-            ))
-        })?;
-        Ok((global, plugin))
-    }
-
-    async fn acquire_invocation_permits_cancellable(
-        &self,
-        spec: &ProcessPluginSpec,
+        request: &PluginInvokeRequest,
         cancellation: &CancellationToken,
-    ) -> Result<(OwnedSemaphorePermit, OwnedSemaphorePermit)> {
+    ) -> Result<InvocationPermits> {
         let key = process_pool_key(spec);
-        let limit = {
-            let mut limits = self.plugin_limits.lock().await;
-            limits
+        let pool = {
+            let mut pools = self.pools.lock().await;
+            pools
                 .entry(key)
-                .or_insert_with(|| Arc::new(Semaphore::new(spec.worker.max)))
+                .or_insert_with(|| Arc::new(ProcessWorkerPool::new(spec.clone())))
                 .clone()
         };
-        let plugin = tokio::select! {
-            biased;
-            _ = cancellation.cancelled() => return Err(AppError::Cancelled),
-            permit = limit.acquire_owned() => permit.map_err(|_| {
+        let timeout_sec = timeout_sec_for(spec, request);
+        let wait = async {
+            // Waiting for one busy plugin must not occupy global execution slots.
+            let plugin = pool.limit.clone().acquire_owned().await.map_err(|_| {
                 AppError::Internal("Plugin invocation semaphore is closed".to_string())
-            })?,
+            })?;
+            let global = self
+                .global_limit
+                .clone()
+                .acquire_owned()
+                .await
+                .map_err(|_| {
+                    AppError::Internal("Global plugin invocation semaphore is closed".to_string())
+                })?;
+            Ok::<_, AppError>((global, plugin))
         };
-        let global = tokio::select! {
+        let (global, plugin) = tokio::select! {
             biased;
             _ = cancellation.cancelled() => return Err(AppError::Cancelled),
-            permit = self.global_limit.clone().acquire_owned() => permit.map_err(|_| {
-                AppError::Internal("Global plugin invocation semaphore is closed".to_string())
-            })?,
+            _ = pool.stopped.cancelled() => return Err(AppError::Cancelled),
+            result = timeout(Duration::from_secs(timeout_sec), wait) => result.map_err(|_| {
+                AppError::ConcurrencyLimitExceeded(format!(
+                    "Plugin '{}' action '{}' did not start: timed out waiting for capacity after {timeout_sec}s",
+                    spec.plugin_id, request.action
+                ))
+            })??,
         };
-        Ok((global, plugin))
+        Ok(InvocationPermits {
+            _global: global,
+            _plugin: plugin,
+            pool,
+        })
     }
+}
+
+struct InvocationPermits {
+    _global: OwnedSemaphorePermit,
+    _plugin: OwnedSemaphorePermit,
+    pool: Arc<ProcessWorkerPool>,
 }
 
 pub(super) struct ProcessWorkerPool {
     spec: ProcessPluginSpec,
+    limit: Arc<Semaphore>,
     workers: Arc<Mutex<ProcessWorkerPoolState>>,
     stopped: CancellationToken,
 }
@@ -233,6 +200,7 @@ struct ProcessWorkerPoolState {
 impl ProcessWorkerPool {
     pub(super) fn new(spec: ProcessPluginSpec) -> Self {
         Self {
+            limit: Arc::new(Semaphore::new(spec.worker.max)),
             spec,
             workers: Arc::new(Mutex::new(ProcessWorkerPoolState::default())),
             stopped: CancellationToken::new(),

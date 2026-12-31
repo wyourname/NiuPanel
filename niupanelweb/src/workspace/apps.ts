@@ -2,9 +2,17 @@ import type { WorkspaceAppDefinition } from "@/types/workspace";
 
 export const workspaceApps: WorkspaceAppDefinition[] = [
   {
+    id: "apps",
+    title: "应用",
+    icon: "i-carbon-application",
+    routeName: "apps",
+    launchPolicy: "multi",
+    mobileMode: "fullscreen",
+  },
+  {
     id: "overview",
-    title: "系统概览",
-    icon: "i-ep-data-analysis",
+    title: "工作台",
+    icon: "i-carbon-dashboard",
     routeName: "overview",
     launchPolicy: "multi",
     mobileMode: "fullscreen",
@@ -20,7 +28,7 @@ export const workspaceApps: WorkspaceAppDefinition[] = [
   {
     id: "variables",
     title: "变量",
-    icon: "i-ep-key",
+    icon: "i-carbon-settings-adjust",
     routeName: "variables",
     launchPolicy: "multi",
     mobileMode: "fullscreen",
@@ -28,7 +36,7 @@ export const workspaceApps: WorkspaceAppDefinition[] = [
   {
     id: "files",
     title: "文件",
-    icon: "i-ep-folder",
+    icon: "i-carbon-folder",
     routeName: "files",
     launchPolicy: "multi",
     mobileMode: "fullscreen",
@@ -51,7 +59,7 @@ export const workspaceApps: WorkspaceAppDefinition[] = [
   },
   {
     id: "extensions",
-    title: "扩展",
+    title: "扩展管理",
     icon: "i-carbon-plug",
     routeName: "extensions",
     launchPolicy: "multi",
@@ -84,7 +92,7 @@ export const workspaceApps: WorkspaceAppDefinition[] = [
   {
     id: "more",
     title: "更多",
-    icon: "i-ep-user",
+    icon: "i-carbon-overflow-menu-horizontal",
     routeName: "more",
     launchPolicy: "multi",
     mobileMode: "fullscreen",

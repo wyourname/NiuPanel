@@ -72,6 +72,8 @@ jobs:
             arch: x86_64
           - target: aarch64-unknown-linux-musl
             arch: aarch64
+          - target: armv7-unknown-linux-musleabihf
+            arch: armv7
     steps:
       - uses: actions/checkout@v6
         with:
@@ -97,7 +99,7 @@ jobs:
           export RUSTFLAGS='-C target-feature=+crt-static'
           cross build --release --target ${{ matrix.target }} -p niupanel -p niupanel-launcher
           DIST_DIR="niupanel_linux_${{ matrix.arch }}"
-          mkdir -p "$DIST_DIR/tools"
+          mkdir -p "$DIST_DIR"
           cp target/${{ matrix.target }}/release/niupanel "$DIST_DIR/"
           cp target/${{ matrix.target }}/release/niupanel-launcher "$DIST_DIR/"
           node scripts/generate-core-release-manifest.mjs \
@@ -105,10 +107,6 @@ jobs:
             "$CORE_VERSION" \
             '${{ matrix.target }}' \
             "$DIST_DIR/core-release.json"
-          scripts/prepare-runtime-tools.sh '${{ matrix.arch }}' "$DIST_DIR/tools"
-          rm -f "$DIST_DIR/tools/.uv-version" "$DIST_DIR/tools/.pnpm-version" "$DIST_DIR/tools/fnm"
-          test -x "$DIST_DIR/tools/uv"
-          test -x "$DIST_DIR/tools/pnpm"
           tar --sort=name --mtime="@${SOURCE_DATE_EPOCH}" \
             --owner=0 --group=0 --numeric-owner -cf - -C "$DIST_DIR" . \
             | gzip -n > "niupanel_linux_${{ matrix.arch }}.tar.gz"
@@ -140,6 +138,7 @@ jobs:
           set -euo pipefail
           mv release-assets/niupanel_linux_x86_64/niupanel_linux_x86_64.tar.gz release-assets/
           mv release-assets/niupanel_linux_aarch64/niupanel_linux_aarch64.tar.gz release-assets/
+          mv release-assets/niupanel_linux_armv7/niupanel_linux_armv7.tar.gz release-assets/
           node scripts/generate-update-component.mjs \
             core release-assets "$GITHUB_REPOSITORY" "$RELEASE_TAG" core-component.json
 

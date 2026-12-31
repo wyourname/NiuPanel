@@ -2,6 +2,7 @@
   <el-table
     v-if="!isMobile"
     :data="runs"
+    empty-text="暂无运行记录"
     class="w-full h-full"
     header-cell-class-name="!bg-base/30 !text-muted text-[11px] font-bold"
   >

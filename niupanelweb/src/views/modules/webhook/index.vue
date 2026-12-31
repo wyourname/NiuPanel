@@ -1,118 +1,90 @@
 <template>
-  <div
-    class="relative mx-auto flex h-full w-full max-w-[1000px] flex-col gap-4 overflow-y-auto p-3 custom-scrollbar md:gap-6 md:p-6"
-  >
-    <!-- Header -->
-    <div class="shrink-0">
-      <h3
-        class="flex items-center gap-2 text-lg font-bold text-default"
+  <div class="collection-workspace webhook-workspace">
+    <h1 class="sr-only">Webhook 推送</h1>
+    <header class="collection-toolbar">
+      <span class="text-sm font-medium text-secondary">手动发送通知</span
+      ><RouterLink
+        :to="{ name: 'settings', query: { section: 'notification' } }"
+        class="collection-button ml-auto"
+        ><span class="i-ep-setting" />通知设置</RouterLink
       >
-        <div class="i-ep-notification text-primary"></div>
-        Webhook 推送工具
-      </h3>
-      <p class="text-xs text-muted mt-1">
-        手动触发系统通知，或测试第三方集成调用。
-      </p>
-    </div>
-
-    <div class="grid grid-cols-1 gap-4 md:grid-cols-3 md:gap-6">
-      <!-- Left: Form -->
-      <div class="md:col-span-2 space-y-6">
-        <div class="common-card p-2">
-          <el-form :model="form" label-position="top">
-            <el-form-item label="通知标题">
-              <el-input
-                v-model="form.title"
-                placeholder="例如：手动运维通知"
-                class="modern-input"
-              />
-            </el-form-item>
-
-            <el-form-item label="通知级别">
-              <el-radio-group v-model="form.level" class="modern-radio">
-                <el-radio-button label="info">信息</el-radio-button>
-                <el-radio-button label="warning">警告</el-radio-button>
-                <el-radio-button label="error">错误</el-radio-button>
-                <el-radio-button label="success">成功</el-radio-button>
-              </el-radio-group>
-            </el-form-item>
-
-            <el-form-item label="通知正文">
-              <el-input
-                v-model="form.content"
-                type="textarea"
-                :rows="6"
-                placeholder="在此输入推送内容..."
-                class="modern-input"
-              />
-            </el-form-item>
-
-            <div class="flex justify-end mt-4">
-              <el-button
-                type="primary"
-                @click="handlePush"
-                :loading="loading"
-                class="!rounded-md px-8"
-              >
-                <div class="i-ep-promotion mr-2"></div>
-                立即推送
-              </el-button>
-            </div>
-          </el-form>
+    </header>
+    <section class="collection-panel webhook-layout">
+      <el-form
+        class="webhook-editor"
+        :model="form"
+        label-position="top"
+        @submit.prevent="handlePush"
+      >
+        <div class="webhook-fields custom-scrollbar">
+          <el-form-item label="通知标题"
+            ><el-input
+              v-model="form.title"
+              aria-label="通知标题"
+              placeholder="例如：今日运行报告" /></el-form-item
+          ><el-form-item label="通知级别"
+            ><el-radio-group v-model="form.level" aria-label="通知级别"
+              ><el-radio-button value="info">信息</el-radio-button
+              ><el-radio-button value="warning">警告</el-radio-button
+              ><el-radio-button value="error">错误</el-radio-button
+              ><el-radio-button value="success"
+                >成功</el-radio-button
+              ></el-radio-group
+            ></el-form-item
+          ><el-form-item label="通知正文"
+            ><el-input
+              v-model="form.content"
+              aria-label="通知正文"
+              type="textarea"
+              :rows="8"
+              placeholder="输入需要发送的通知内容"
+          /></el-form-item>
         </div>
-      </div>
-
-      <!-- Right: Integration Info -->
-      <div class="space-y-6">
-        <div
-          class="accent-subtle rounded-md p-5"
-        >
-          <h4 class="text-sm font-bold mb-3 flex items-center gap-2">
-            <div class="i-ep-link"></div>
-            API 调用示例
-          </h4>
-          <p class="text-[11px] leading-relaxed opacity-80 mb-4">
-            您可以通过系统 API 密钥在外部脚本中调用此接口：
-          </p>
-
-          <div
-            class="group relative overflow-x-auto rounded-md bg-dark-900/90 p-3 font-mono text-[11px] text-slate-300"
+        <footer class="webhook-submit">
+          <button
+            type="submit"
+            class="collection-button is-primary ml-auto"
+            :disabled="loading"
           >
-            <pre><code>POST /api/v1/webhook/push
+            <span
+              :class="loading ? 'i-ep-loading animate-spin' : 'i-ep-promotion'"
+            />{{ loading ? "发送中…" : "发送通知" }}
+          </button>
+        </footer>
+      </el-form>
+      <aside class="webhook-reference custom-scrollbar">
+        <details :open="!appStore.isMobile">
+          <summary>
+            API 调用示例<span class="i-ep-arrow-down" aria-hidden="true" />
+          </summary>
+          <p>外部脚本可使用 API 密钥调用同一个通知接口。</p>
+          <pre><code>POST /api/v1/webhook/push
 X-API-Key: npk_xxx
 
 {
-  "title": "...",
-  "content": "...",
+  "title": "运行报告",
+  "content": "任务已完成",
   "level": "info"
 }</code></pre>
-          </div>
-        </div>
-
-        <div class="common-card p-2 border-dashed">
-          <h4 class="text-sm font-bold text-default mb-3">注意事项</h4>
-          <ul
-            class="text-[11px] text-muted space-y-2 list-disc pl-4 leading-relaxed"
-          >
-            <li>推送内容会遵循您在<b>通知设置</b>中配置的转发规则。</li>
-            <li>如果配置了 Webhook URL 或邮件，通知将同步发送至这些终端。</li>
-            <li>
-              外部集成调用需携带 <code>X-API-Key: [KEY]</code>。
-            </li>
-          </ul>
-        </div>
-      </div>
-    </div>
+          <p>
+            在<RouterLink :to="{ name: 'settings', query: { section: 'keys' } }"
+              >API 访问</RouterLink
+            >中管理密钥。通知渠道和转发规则由通知设置决定。
+          </p>
+        </details>
+      </aside>
+    </section>
   </div>
 </template>
-
 <script setup lang="ts">
 import { reactive, ref } from "vue";
 import { ElMessage } from "element-plus";
 import * as webhookApi from "@/api/webhook";
 import { useHaptics } from "@/composables/useHaptics";
+import { useAppStore } from "@/stores/app";
 
 const haptics = useHaptics();
+const appStore = useAppStore();
 const loading = ref(false);
 
 const form = reactive({
@@ -126,7 +98,8 @@ const getErrorMessage = (error: unknown, fallback: string) => {
 };
 
 const handlePush = async () => {
-  if (!form.title || !form.content) {
+  if (loading.value) return;
+  if (!form.title.trim() || !form.content.trim()) {
     return ElMessage.warning("标题和内容均不能为空");
   }
 
@@ -146,56 +119,153 @@ const handlePush = async () => {
   }
 };
 </script>
-
 <style scoped>
-:deep(.modern-input .el-input__wrapper),
-:deep(.modern-input .el-textarea__inner) {
-  background-color: var(--el-bg-color) !important;
-  border-radius: 6px;
-  box-shadow: 0 0 0 1px var(--el-border-color) inset;
-  transition: box-shadow 0.2s;
-  padding: 10px 14px;
+.webhook-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(280px, 0.7fr);
 }
-
-:deep(.modern-input .el-input__wrapper.is-focus),
-:deep(.modern-input .el-textarea__inner:focus) {
-  box-shadow: 0 0 0 1px var(--el-color-primary) inset !important;
+.webhook-editor {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
 }
-
-:deep(.modern-radio .el-radio-button__inner) {
-  border-radius: 6px !important;
-  margin-right: 8px;
-  border: 1px solid var(--el-border-color) !important;
+.webhook-fields {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 24px;
+}
+.webhook-submit {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 16px 24px;
+  border-top: 1px solid var(--border-light);
+}
+.webhook-submit > span {
   font-size: 12px;
-  font-weight: bold;
+  color: var(--text-secondary);
 }
-
+.webhook-reference {
+  min-height: 0;
+  min-width: 0;
+  overflow-y: auto;
+  padding: 24px;
+  border-left: 1px solid var(--border-light);
+  background: var(--bg-subtle);
+}
+.webhook-reference summary {
+  min-height: 32px;
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 600;
+}
+.webhook-reference p {
+  font-size: 13px;
+  line-height: 1.8;
+  color: var(--text-secondary);
+}
+.webhook-reference a {
+  color: var(--el-color-primary);
+  text-underline-offset: 3px;
+}
+.webhook-reference pre {
+  margin: 16px 0;
+  overflow-x: auto;
+  font: 12px/1.8 var(--font-mono);
+  color: var(--text-default);
+}
 @media (max-width: 768px) {
-  :deep(.modern-radio) {
+  .webhook-layout {
+    display: flex;
+  }
+  .webhook-editor {
+    flex: 1;
+  }
+  .webhook-fields {
+    padding: 16px;
+  }
+  .webhook-submit {
+    padding: 12px 16px;
+  }
+  .webhook-reference {
+    flex-shrink: 0;
+    max-height: 35vh;
+    padding: 8px 16px;
+    border-left: 0;
+    border-top: 1px solid var(--border-light);
+  }
+  .webhook-reference summary {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+  }
+  .webhook-workspace :deep(.el-radio-group) {
     display: grid;
-    width: 100%;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 8px;
-  }
-
-  :deep(.modern-radio .el-radio-button),
-  :deep(.modern-radio .el-radio-button__inner) {
     width: 100%;
-    margin-right: 0;
+  }
+  .webhook-workspace :deep(.el-radio-button__inner) {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    width: 100%;
   }
 }
 
-:deep(.modern-radio .el-radio-button:first-child .el-radio-button__inner) {
-  border-left: 1px solid var(--el-border-color) !important;
+@container collection (max-width:760px) {
+  .webhook-layout {
+    display: flex;
+  }
+  .webhook-editor {
+    flex: 1;
+  }
+  .webhook-fields {
+    padding: 16px;
+  }
+  .webhook-submit {
+    padding: 12px 16px;
+  }
+  .webhook-reference {
+    flex-shrink: 0;
+    max-height: 35vh;
+    padding: 8px 16px;
+    border-left: 0;
+    border-top: 1px solid var(--border-light);
+  }
+  .webhook-reference summary {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+  }
+  .webhook-workspace :deep(.el-radio-group) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
+  }
+  .webhook-workspace :deep(.el-radio-button__inner) {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    width: 100%;
+  }
 }
-
-:deep(
-  .modern-radio
-    .el-radio-button__original-radio:checked
-    + .el-radio-button__inner
-) {
-  background-color: var(--el-color-primary) !important;
-  border-color: var(--el-color-primary) !important;
-  box-shadow: 0 4px 12px var(--el-color-primary-light-7) !important;
+.webhook-reference summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  list-style: none;
+}
+.webhook-reference summary::-webkit-details-marker {
+  display: none;
+}
+.webhook-reference details[open] summary > span {
+  transform: rotate(180deg);
 }
 </style>

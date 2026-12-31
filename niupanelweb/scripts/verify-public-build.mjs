@@ -5,7 +5,7 @@ import { join, resolve } from "node:path";
 const root = resolve(import.meta.dirname, "..");
 const dist = resolve(root, "dist");
 const assets = join(dist, "assets");
-const sidebarSource = join(root, "src/layout/components/TheSidebar.vue");
+const sidebarSource = join(root, "src/layout/components/AppNavigation.vue");
 const moreSource = join(root, "src/views/modules/more/index.vue");
 const routerSource = join(root, "src/router/index.ts");
 const workspaceAppsSource = join(root, "src/workspace/apps.ts");
@@ -161,7 +161,7 @@ const extensions = readFileSync(extensionsSource, "utf8");
 if (extensions.includes("McpPanel") || !extensions.includes("ExtensionManager")) {
   fail("extension center must only own plugin management views.");
 }
-if (!router.includes("name: 'extensions'") || !workspaceApps.includes('id: "extensions"')) {
+if (!/name:\s*['"]extensions['"]/.test(router) || !workspaceApps.includes('id: "extensions"')) {
   fail("extension center must be registered in router and workspace apps.");
 }
 

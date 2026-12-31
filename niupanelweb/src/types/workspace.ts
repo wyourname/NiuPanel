@@ -8,6 +8,7 @@ export type BuiltinWorkspaceAppId =
   | "files"
   | "environments"
   | "share"
+  | "apps"
   | "extensions"
   | "agents"
   | "git"
@@ -57,12 +58,18 @@ export type TaskEditorWindowMode =
   | "variables"
   | "cron";
 
+export type TaskCreateWindowOptions = {
+  uploadedFile?: File;
+  sourceMode?: "url";
+};
+
 export type TaskEditorWindowPayload = {
   task?: Task;
   taskId?: number;
   taskName?: string;
   mode: TaskEditorWindowMode;
   uploadedFile?: File;
+  sourceRequest?: { mode: "url" };
 };
 
 export type FileEditorWindowPayload = {

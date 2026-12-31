@@ -1,112 +1,103 @@
 <template>
-  <div class="h-full min-h-0">
-    <WorkspaceAppFrame
-      v-if="!appStore.isMobile"
-      content-class="overflow-hidden"
-      @dragover.prevent="handleDragOver"
-      @dragleave.prevent="handleDragLeave"
-      @drop.prevent="handleDrop"
-    >
+  <div class="collection-workspace files-workspace">
+    <h1 class="sr-only">文件</h1>
     <FileToolbar
       v-model:search-query="searchQuery"
       v-model:sort-mode="sortMode"
       v-model:view-mode="viewMode"
-      :collapsed-breadcrumbs="collapsedBreadcrumbs"
       :current-path="currentPath"
-      :item-count="sortedFileList.length"
       :is-mobile="appStore.isMobile"
-      :loading="loading"
-      @back="goUp"
       @create-command="handleCreateCommand"
       @navigate="navigate"
-      @refresh="refreshCurrentPath"
       @trigger-upload="triggerFileUpload"
-    />
-
-    <FileTransferPanel />
-
-    <FileBulkActions
-      :count="selectedFiles.length"
-      :busy="deletingFiles"
-      :is-all-selected="isAllVisibleSelected"
-      @cancel="clearSelection"
-      @copy="copyToClipboard(selectedFiles)"
-      @cut="cutToClipboard(selectedFiles)"
-      @delete="batchDelete"
-      @download="handleBatchDownload(selectedFiles)"
-      @move="showMoveDialog(selectedFiles)"
-      @select-all="handleSelectAll"
-    />
-
-    <FileClipboardBar :count="clipboard.files.length" :action="clipboard.action" :path="currentPath" :pasting="pasting" @paste="pasteFromClipboard" @clear="clearClipboard" />
-    <div v-if="listError" class="flex items-center gap-2 border-b border-light bg-soft px-3 py-2 text-xs text-secondary" role="alert">
-      <span class="min-w-0 flex-1">{{ listError }}</span><button type="button" class="min-h-11 px-3 font-semibold text-primary" @click="retryLoad">重试</button>
-    </div>
-
-    <section class="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
-      <FileDesktopList
-        :items="sortedFileList"
-        :loading="loading"
-        :search-query="searchQuery"
-        :selected-paths="selectedFilePaths"
-        :sort-mode="sortMode"
-        :view-mode="viewMode"
-        @command="handleDesktopCommand"
-        @context-menu="handleDesktopContextMenu"
-        @item-drag-end="handleFileDragEnd"
-        @item-drag-start="handleFileDragStart"
-        @item-click="handleItemClick"
-        @sort-time="sortMode = toggleModifiedTimeSort(sortMode)"
-        @toggle-selection="toggleSelection"
-      />
-    </section>
-
-    <FileDropOverlay :visible="dragOver" />
-    </WorkspaceAppFrame>
-
-    <PageShell v-else compact>
-      <div
-        class="module-panel relative flex min-h-0 flex-1 flex-col overflow-hidden"
-        @dragover.prevent="handleDragOver"
-        @dragleave.prevent="handleDragLeave"
-        @drop.prevent="handleDrop"
-      >
-        <FileToolbar
-          v-model:search-query="searchQuery"
-          v-model:sort-mode="sortMode"
-          v-model:view-mode="viewMode"
-          :collapsed-breadcrumbs="collapsedBreadcrumbs"
+    >
+      <template #context>
+        <FileBreadcrumbs
+          :mobile="appStore.isMobile"
           :current-path="currentPath"
-          :item-count="sortedFileList.length"
-          :is-mobile="appStore.isMobile"
-          :loading="loading"
+          :collapsed-breadcrumbs="collapsedBreadcrumbs"
           @back="goUp"
-          @create-command="handleCreateCommand"
           @navigate="navigate"
-          @refresh="refreshCurrentPath"
-          @trigger-upload="triggerFileUpload"
         />
-
-        <FileTransferPanel />
-
-        <FileBulkActions
-          :count="selectedFiles.length"
-          :busy="deletingFiles"
-          :is-all-selected="isAllVisibleSelected"
-          @cancel="clearSelection"
-          @copy="copyToClipboard(selectedFiles)"
-          @cut="cutToClipboard(selectedFiles)"
-          @delete="batchDelete"
-          @download="handleBatchDownload(selectedFiles)"
-          @move="showMoveDialog(selectedFiles)"
-          @select-all="handleSelectAll"
+        <button
+          type="button"
+          class="collection-icon-button"
+          aria-label="刷新目录"
+          :disabled="loading"
+          @click="refreshCurrentPath"
+        >
+          <span class="i-ep-refresh" :class="{ 'animate-spin': loading }" />
+        </button>
+      </template>
+    </FileToolbar>
+    <section
+      class="collection-panel relative flex min-h-0 flex-1 flex-col overflow-hidden"
+      aria-label="文件列表"
+      @dragover.prevent="handleDragOver"
+      @dragleave.prevent="handleDragLeave"
+      @drop.prevent="handleDrop"
+    >
+      <FileTransferPanel />
+      <FileBulkActions
+        :count="selectedFiles.length"
+        :busy="deletingFiles"
+        :is-all-selected="isAllVisibleSelected"
+        @cancel="clearSelection"
+        @copy="copyToClipboard(selectedFiles)"
+        @cut="cutToClipboard(selectedFiles)"
+        @delete="batchDelete"
+        @download="handleBatchDownload(selectedFiles)"
+        @move="showMoveDialog(selectedFiles)"
+        @select-all="handleSelectAll"
+      />
+      <FileClipboardBar
+        :count="clipboard.files.length"
+        :action="clipboard.action"
+        :path="currentPath"
+        :pasting="pasting"
+        @paste="pasteFromClipboard"
+        @clear="clearClipboard"
+      />
+      <div
+        v-if="listError && sortedFileList.length"
+        class="collection-load-error"
+        role="alert"
+      >
+        <span>{{ listError }}</span
+        ><button type="button" class="collection-button" @click="retryLoad">
+          重试
+        </button>
+      </div>
+      <div
+        v-if="listError && !sortedFileList.length"
+        class="collection-empty"
+        role="alert"
+      >
+        <span class="i-ep-warning text-3xl text-muted" aria-hidden="true" />
+        <h2>目录未能加载</h2>
+        <p>{{ listError }}</p>
+        <button type="button" class="collection-button" @click="retryLoad">
+          重新加载
+        </button>
+      </div>
+      <template v-else>
+        <FileDesktopList
+          v-if="!appStore.isMobile"
+          :items="sortedFileList"
+          :loading="loading"
+          :search-query="searchQuery"
+          :selected-paths="selectedFilePaths"
+          v-model:sort-mode="sortMode"
+          :view-mode="viewMode"
+          @command="handleDesktopCommand"
+          @context-menu="handleDesktopContextMenu"
+          @item-drag-end="handleFileDragEnd"
+          @item-drag-start="handleFileDragStart"
+          @item-click="handleItemClick"
+          @toggle-selection="toggleSelection"
         />
-
-        <FileClipboardBar :count="clipboard.files.length" :action="clipboard.action" :path="currentPath" :pasting="pasting" @paste="pasteFromClipboard" @clear="clearClipboard" />
-        <div v-if="listError" class="flex items-center gap-2 border-b border-light bg-soft px-3 py-2 text-xs text-secondary" role="alert">
-          <span class="min-w-0 flex-1">{{ listError }}</span><button type="button" class="min-h-11 px-3 font-semibold text-primary" @click="retryLoad">重试</button>
-        </div>
         <FileMobileList
+          v-else
           :items="sortedFileList"
           :loading="loading"
           :search-query="searchQuery"
@@ -118,10 +109,15 @@
           @touch-move="handleTouchMove"
           @touch-start="handleTouchStart"
         />
-
-        <FileDropOverlay :visible="dragOver" />
-      </div>
-    </PageShell>
+      </template>
+      <footer class="collection-status">
+        <span
+          >{{ searchQuery ? "搜索结果" : "当前目录" }} ·
+          {{ sortedFileList.length }} 项</span
+        >
+      </footer>
+      <FileDropOverlay :visible="dragOver" />
+    </section>
 
     <FileCrudDialogs
       :create-visible="createDialogVisible"
@@ -183,20 +179,13 @@
 </template>
 
 <script setup lang="ts">
-import {
-  computed,
-  onMounted,
-  ref,
-  watch,
-} from "vue";
-import { onBeforeRouteLeave } from 'vue-router';
-import { useMobileBackCloseAction } from '@/composables/useMobileBackCloseAction';
+import { computed, onMounted, ref, watch } from "vue";
+import { onBeforeRouteLeave } from "vue-router";
+import { useMobileBackCloseAction } from "@/composables/useMobileBackCloseAction";
 import { useAppStore } from "../../stores/app";
 import { useWorkspaceStore } from "../../stores/workspace";
 import { useFileOperations } from "../../composables/useFileOperations";
 import ContextMenu from "../../components/common/ContextMenu.vue";
-import PageShell from "../../components/common/PageShell.vue";
-import WorkspaceAppFrame from "../../components/workspace/WorkspaceAppFrame.vue";
 import { useFileCommandHandlers } from "./file/composables/useFileCommandHandlers";
 import { useFileContextMenu } from "./file/composables/useFileContextMenu";
 import { useFileSaveShortcut } from "./file/composables/useFileSaveShortcut";
@@ -214,8 +203,9 @@ import FileEditorDialog from "./file/components/FileEditorDialog.vue";
 import FileImagePreviewDialog from "./file/components/FileImagePreviewDialog.vue";
 import FileMobileList from "./file/components/FileMobileList.vue";
 import FileToolbar from "./file/components/FileToolbar.vue";
+import FileBreadcrumbs from "./file/components/FileBreadcrumbs.vue";
 import FileTransferPanel from "./file/components/FileTransferPanel.vue";
-import FileClipboardBar from './file/components/FileClipboardBar.vue';
+import FileClipboardBar from "./file/components/FileClipboardBar.vue";
 
 import type {
   FileItem,
@@ -224,7 +214,6 @@ import type {
 import {
   normalizeFileSortMode,
   sortFileItemsForView,
-  toggleModifiedTimeSort,
   type FileSortMode,
 } from "./file/utils/fileSort";
 
@@ -456,8 +445,19 @@ onBeforeRouteLeave(async () => {
   await closeFileEditor();
   return false;
 });
-useMobileBackCloseAction({ appStore, visible: computed(() => selectedFiles.value.length > 0), close: () => { if (deletingFiles.value) return false; clearSelection(); } });
-useMobileBackCloseAction({ appStore, visible: editFileDialogVisible, close: closeFileEditor });
+useMobileBackCloseAction({
+  appStore,
+  visible: computed(() => selectedFiles.value.length > 0),
+  close: () => {
+    if (deletingFiles.value) return false;
+    clearSelection();
+  },
+});
+useMobileBackCloseAction({
+  appStore,
+  visible: editFileDialogVisible,
+  close: closeFileEditor,
+});
 
 useFileSaveShortcut({
   isEditing: editFileDialogVisible,

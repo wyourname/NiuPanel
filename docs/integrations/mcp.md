@@ -12,7 +12,9 @@ NiuPanel 自身是 MCP Server。Claude、Codex 或其他支持 Streamable HTTP �
 | 必需权限 | 所调用工具对应的现有业务权限 |
 | 管理信息 | `GET /api/v1/mcp/info` |
 
-`/api/v1/mcp/info` 供已登录的 Web UI 展示连接地址和工具权限。真正的 MCP JSON-RPC、SSE 和会话请求只经过 `/mcp`。
+`/api/v1/mcp/info` 供已登录的 Web UI 展示连接地址和工具权限。真正的 MCP JSON-RPC 请求只经过 `/mcp`。
+
+`/mcp` 运行在无状态（stateless）Streamable HTTP 模式下，默认直接返回 `application/json` 响应，无需维护 `Mcp-Session-Id` 会话；仅在需要服务端通知或反向请求时才会自动回退到 SSE（`text/event-stream`）。
 
 ## 创建 API Key
 
@@ -38,7 +40,39 @@ NiuPanel 自身是 MCP Server。Claude、Codex 或其他支持 Streamable HTTP �
 }
 ```
 
-API Key 只通过 `X-API-Key` 发送，不使用 `Authorization: Bearer`。
+### Codex 配置示例
+
+在 `~/.codex/config.toml` 中配置：
+
+```toml
+[mcp_servers.niupanel]
+url = "https://panel.example.com/mcp"
+
+[mcp_servers.niupanel.http_headers]
+"X-API-Key" = "npk_xxx"
+```
+
+推荐通过 `X-API-Key` 发送 API Key；为兼容仅支持 Bearer Token 配置的客户端，`token_auth_middleware` 同样接受 `Authorization: Bearer <key>`（例如 Codex 中的 `bearer_token_env_var`）。
+
+### DeepSeek Harness (dsh) 配置示例
+
+在 `dsh-mcp-manager` 的配置中添加 Streamable HTTP 服务项：
+
+```yaml
+- id: mcp
+  config:
+    servers:
+      niupanel:
+        transport: streamable-http
+        url: https://panel.example.com/mcp
+        headers:
+          X-API-Key: "npk_xxx"
+```
+
+也可以将 `headers` 替换为 `Authorization: "Bearer npk_xxx"`。
+
+- **版本要求**：`dsh`（`@deepseek-ai/dsh-mcp-client` / `@modelcontextprotocol/client@2.2.0`）默认协商 MCP `2026-07-28` 协议，并在 `tools/list` 响应中严格校验 `ttlMs` 与 `cacheScope` 字段；请确保 NiuPanel 已升级至 `v0.8.7+`。
+- **反向代理要求**：若前面有 Nginx / CDN / 网关，请确保透传 `X-API-Key`（或 `Authorization`）、`MCP-Protocol-Version`、`Mcp-Method` 和 `Mcp-Name` 请求头，且不要拦截或改写 `POST /mcp`。
 
 ## 当前工具
 

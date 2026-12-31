@@ -1,28 +1,28 @@
 <template>
   <div
-    class="flex min-h-[250px] flex-col overflow-hidden rounded-md border border-light bg-card md:min-h-[320px]"
+    class="flex flex-col overflow-hidden rounded-md border border-light bg-card md:min-h-[320px]"
   >
     <div
-      class="flex min-h-11 items-center justify-between border-b border-light/70 px-4 py-2.5"
+      class="flex min-h-10 items-center justify-between border-b border-light/70 px-4 py-2"
     >
       <div class="flex items-center gap-2">
-        <div class="i-ep-monitor text-primary text-sm"></div>
+        <div class="i-ep-monitor text-sm text-primary"></div>
         <span class="text-[13px] font-bold text-default">节点状态</span>
       </div>
     </div>
-    <div class="p-4 md:p-5 flex-1 flex flex-col">
+    <div class="flex flex-1 flex-col p-4 md:p-5">
       <el-skeleton :loading="loading" animated :count="3">
         <template #default>
-          <div class="flex flex-col gap-4">
+          <div class="flex flex-col gap-3.5 md:gap-4">
             <div class="flex items-center gap-3">
               <div
-                class="h-8 w-8 shrink-0 rounded-md border border-light/50 bg-base flex-center"
+                class="flex-center h-8 w-8 shrink-0 rounded-md border border-light/50 bg-base"
               >
                 <div class="i-ep-platform text-sm opacity-50"></div>
               </div>
-              <div class="flex flex-col min-w-0">
-                <span class="text-[10px] font-medium text-muted">操作系统</span>
-                <span class="text-xs font-medium text-default truncate">
+              <div class="flex min-w-0 flex-col">
+                <span class="text-[11px] font-medium text-muted">操作系统</span>
+                <span class="truncate text-xs font-medium text-default">
                   {{ sysInfo.os_info }}
                 </span>
               </div>
@@ -30,31 +30,41 @@
 
             <div class="flex items-center gap-3">
               <div
-                class="h-8 w-8 shrink-0 rounded-md border border-light/50 bg-base flex-center"
+                class="flex-center h-8 w-8 shrink-0 rounded-md border border-light/50 bg-base"
               >
                 <div class="i-ep-connection text-sm opacity-50"></div>
               </div>
-              <div class="flex flex-col min-w-0">
-                <span class="text-[10px] font-medium text-muted">节点地址</span>
-                <span class="text-xs font-mono font-medium text-default">
+              <div class="flex min-w-0 flex-col">
+                <span class="text-[11px] font-medium text-muted">节点地址</span>
+                <span class="font-mono text-xs font-medium text-default">
                   {{ sysInfo.public_ip || "本地节点" }}
                 </span>
               </div>
             </div>
 
-            <NetworkRateDisplay
-              :upload="sysInfo.network_upload_speed"
-              :download="sysInfo.network_download_speed"
-            />
+            <div class="flex items-center gap-3">
+              <div
+                class="flex-center h-8 w-8 shrink-0 rounded-md border border-light/50 bg-base"
+              >
+                <div class="i-ep-sort text-sm opacity-50"></div>
+              </div>
+              <div class="flex min-w-0 flex-col">
+                <span class="text-[11px] font-medium text-muted">网络速率</span>
+                <NetworkRateDisplay
+                  :upload="sysInfo.network_upload_speed"
+                  :download="sysInfo.network_download_speed"
+                />
+              </div>
+            </div>
 
             <div class="flex flex-col gap-1.5">
-              <div class="flex justify-between items-center">
-                <span class="text-[10px] text-muted font-medium">磁盘</span>
-                <span class="text-[10px] font-mono text-muted">
+              <div class="flex items-center justify-between">
+                <span class="text-[11px] font-medium text-muted">磁盘</span>
+                <span class="font-mono text-[11px] text-muted">
                   {{ diskPercentage }}%
                 </span>
               </div>
-              <div class="h-1.5 w-full bg-base rounded-full overflow-hidden">
+              <div class="h-1.5 w-full overflow-hidden rounded-full bg-base">
                 <div
                   class="h-full rounded-full transition-all duration-1000 ease-out"
                   :class="diskBarClass"
@@ -67,14 +77,14 @@
           <div class="mt-4 flex gap-2 border-t border-light/70 pt-4">
             <el-button
               type="primary"
-              class="flex-1 !h-9 !rounded-md !text-xs font-semibold"
+              class="!h-10 md:!h-9 flex-1 !rounded-md !text-xs font-semibold"
               @click="emit('open-tasks')"
             >
               <div class="i-ep-plus mr-1"></div>
               任务管理
             </el-button>
             <el-button
-              class="flex-1 !h-9 !rounded-md !border-light !text-xs font-semibold"
+              class="!h-10 md:!h-9 flex-1 !rounded-md !border-light !text-xs font-semibold"
               @click="emit('open-share')"
             >
               <div class="i-ep-download mr-1"></div>

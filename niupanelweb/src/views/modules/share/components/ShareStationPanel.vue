@@ -1,12 +1,12 @@
 <template>
-  <div v-if="stationStats && !stationStats.isConfigured"
-    class="flex flex-1 flex-col items-center justify-center p-5 text-center sm:p-8">
+  <div
+    v-if="stationStats && !stationStats.isConfigured"
+    class="flex flex-1 flex-col items-center justify-center p-5 text-center sm:p-8"
+  >
     <div class="accent-subtle mb-4 h-12 w-12 rounded-md flex-center">
       <div class="i-ep-connection text-2xl"></div>
     </div>
-    <h3 class="mb-1 text-[16px] font-bold text-default">
-      云端资源未配置
-    </h3>
+    <h3 class="mb-1 text-[16px] font-bold text-default">云端资源未配置</h3>
     <p class="mb-5 max-w-sm text-xs leading-5 text-muted">
       请初始化与中转站的连接，以管理云端分发内容并监控全局存储状态。
     </p>
@@ -49,17 +49,19 @@
   <template v-else>
     <div
       v-if="stationStats"
-      class="z-10 flex items-center justify-between border-b border-light bg-card px-4 py-3 md:px-6"
+      class="station-capacity-toolbar z-10 flex flex-wrap items-center justify-between gap-3 border-b border-light bg-card px-4 py-3 md:px-6"
     >
-      <div class="flex items-center gap-8 flex-1">
+      <div class="flex min-w-0 flex-1 flex-wrap items-center gap-4">
         <div class="flex flex-col gap-1.5 min-w-[160px]">
           <div class="flex justify-between items-end">
-            <span class="text-[9px] font-bold text-muted">空间占用率</span>
-            <span class="text-[10px] font-mono font-bold text-primary">
+            <span class="text-xs font-bold text-muted">空间占用率</span>
+            <span class="text-xs font-mono font-bold text-primary">
               {{ stationStats.usagePercent }}
             </span>
           </div>
-          <div class="h-1.5 w-full bg-base rounded-full overflow-hidden border border-light">
+          <div
+            class="h-1.5 w-full bg-base rounded-full overflow-hidden border border-light"
+          >
             <div
               class="bg-primary h-full transition-all duration-1000"
               :style="{ width: stationStats.usagePercent }"
@@ -67,8 +69,8 @@
           </div>
         </div>
         <div class="hidden sm:flex flex-col gap-0.5">
-          <span class="text-[9px] font-bold text-muted">容量分配</span>
-          <span class="text-[10px] font-mono font-bold text-secondary">
+          <span class="text-xs font-bold text-muted">容量分配</span>
+          <span class="text-xs font-mono font-bold text-secondary">
             {{ formatSize(stationStats.currentUsageBytes) }}
             <span class="opacity-30">/</span>
             {{ formatSize(stationStats.maxUsageBytes) }}
@@ -76,10 +78,17 @@
         </div>
       </div>
       <div class="flex items-center gap-4">
-        <div class="hidden font-mono text-[9px] font-bold text-muted opacity-60 md:block">
+        <div
+          class="hidden font-mono text-xs font-bold text-muted opacity-60 md:block"
+        >
           节点：{{ configForm.url || "默认" }}
         </div>
-        <button class="btn-icon !w-8 !h-8 config-trigger" @click="emit('configure')">
+        <button
+          type="button"
+          aria-label="配置云端连接"
+          class="collection-icon-button config-trigger"
+          @click="emit('configure')"
+        >
           <div class="i-ep-setting"></div>
         </button>
       </div>
@@ -106,11 +115,7 @@
 
 <script setup lang="ts">
 import PullToRefresh from "@/components/common/PullToRefresh.vue";
-import type {
-  StationConfigPayload,
-  StationFile,
-  StationStats,
-} from "@/types";
+import type { StationConfigPayload, StationFile, StationStats } from "@/types";
 import ShareManageTable from "./ShareManageTable.vue";
 
 defineProps<{
@@ -148,7 +153,9 @@ const formatSize = (bytes: number) => {
   background-color: var(--bg-soft) !important;
   box-shadow: none !important;
   border: 1px solid var(--border-light) !important;
-  transition: border-color 0.2s, background-color 0.2s;
+  transition:
+    border-color 0.2s,
+    background-color 0.2s;
 }
 
 .modern-input :deep(.el-input__wrapper):hover {
@@ -168,5 +175,13 @@ const formatSize = (bytes: number) => {
 
 .config-trigger:hover {
   color: var(--el-color-primary);
+}
+</style>
+
+<style scoped>
+@container collection (max-width:900px) {
+  .station-endpoint {
+    display: none;
+  }
 }
 </style>

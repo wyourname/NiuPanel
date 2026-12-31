@@ -4,9 +4,11 @@
       v-if="visible"
       class="fab-button"
       :class="[
-        type === 'primary' ? 'bg-primary' :
-        type === 'sky-blue' ? 'bg-sky-600' :
-        `bg-${type}`,
+        type === 'primary'
+          ? 'bg-primary'
+          : type === 'sky-blue'
+            ? 'bg-sky-600'
+            : `bg-${type}`,
         customClass,
       ]"
       @click="emit('click')"
@@ -42,7 +44,7 @@ const emit = defineEmits<{
 .fab-button {
   position: fixed;
   right: 20px;
-  bottom: calc(var(--mobile-dock-clearance) + 12px);
+  bottom: calc(var(--mobile-navigation-height) + 12px);
   width: 52px;
   height: 52px;
   border-radius: 50%;
@@ -54,7 +56,9 @@ const emit = defineEmits<{
   cursor: pointer;
   z-index: 100;
   box-shadow: 0 8px 20px rgba(15, 23, 42, 0.18);
-  transition: background-color 0.16s ease, box-shadow 0.16s ease;
+  transition:
+    background-color 0.16s ease,
+    box-shadow 0.16s ease;
 }
 
 .fab-button:active {

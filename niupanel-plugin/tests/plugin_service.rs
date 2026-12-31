@@ -656,6 +656,227 @@ async fn cancellable_invocation_waits_for_a_busy_plugin_worker() {
 }
 
 #[tokio::test]
+async fn ordinary_invocations_queue_and_json_lines_reuses_its_worker() {
+    for protocol in ["json_lines", "single_shot"] {
+        let id = format!("ordinary-queue-{protocol}");
+        let (_root, service, data) = queue_test_service(protocol, &id);
+        let first = start_queue_hold(&service, &id);
+        wait_for_marker(&data.join("started")).await;
+        let second = tokio::spawn({
+            let service = service.clone();
+            let id = id.clone();
+            async move {
+                service
+                    .invoke_action(
+                        &id,
+                        PluginActionCaller::Ui,
+                        PluginActionInvokeRequest {
+                            action: "ping".into(),
+                            input: json!({}),
+                            client_request_id: None,
+                        },
+                    )
+                    .await
+            }
+        });
+        tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+        assert!(
+            !second.is_finished(),
+            "ordinary calls must wait for capacity"
+        );
+        fs::write(data.join("release"), "release").unwrap();
+        let first = first.await.unwrap().unwrap();
+        let second = tokio::time::timeout(std::time::Duration::from_secs(3), second)
+            .await
+            .unwrap()
+            .unwrap()
+            .unwrap();
+        assert_eq!(second.output["action"], "ping");
+        if protocol == "json_lines" {
+            assert_eq!(
+                first.output["pid"], second.output["pid"],
+                "QR sessions must retain their worker"
+            );
+        }
+        service.uninstall_async(&id).await.unwrap();
+    }
+}
+
+#[tokio::test]
+async fn queue_timeout_does_not_dispatch_the_expired_action() {
+    for protocol in ["json_lines", "single_shot"] {
+        let id = format!("timeout-queue-{protocol}");
+        let (_root, service, data) = queue_test_service(protocol, &id);
+        let first = start_queue_hold(&service, &id);
+        wait_for_marker(&data.join("started")).await;
+        let result = tokio::time::timeout(
+            std::time::Duration::from_secs(3),
+            service.invoke_plugin(&id, queue_request("ping", 1)),
+        )
+        .await
+        .unwrap();
+        assert!(
+            matches!(result, Err(niupanel_common::error::AppError::ConcurrencyLimitExceeded(message))
+            if message.contains("did not start") && message.contains("waiting for capacity"))
+        );
+        fs::write(data.join("release"), "release").unwrap();
+        first.await.unwrap().unwrap();
+        service
+            .invoke_plugin(&id, queue_request("ping", 3))
+            .await
+            .unwrap();
+        assert_eq!(
+            fs::read_to_string(data.join("executions")).unwrap(),
+            "hold\nping\n"
+        );
+        service.uninstall_async(&id).await.unwrap();
+    }
+}
+
+#[tokio::test]
+async fn disabling_plugin_cancels_active_and_queued_calls_without_reviving_the_pool() {
+    for protocol in ["json_lines", "single_shot"] {
+        let id = format!("stop-queue-{protocol}");
+        let (_root, service, data) = queue_test_service(protocol, &id);
+        let first = start_queue_hold(&service, &id);
+        wait_for_marker(&data.join("started")).await;
+        let queued = tokio::spawn({
+            let service = service.clone();
+            let id = id.clone();
+            async move { service.invoke_plugin(&id, queue_request("ping", 5)).await }
+        });
+        tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+        assert!(!queued.is_finished());
+        service.set_enabled_async(&id, false).await.unwrap();
+        for invocation in [first, queued] {
+            let result = tokio::time::timeout(std::time::Duration::from_secs(2), invocation)
+                .await
+                .unwrap()
+                .unwrap();
+            assert!(matches!(
+                result,
+                Err(niupanel_common::error::AppError::Cancelled)
+            ));
+        }
+        assert_eq!(
+            fs::read_to_string(data.join("executions")).unwrap(),
+            "hold\n"
+        );
+        service.set_enabled_async(&id, true).await.unwrap();
+        service
+            .invoke_plugin(&id, queue_request("ping", 3))
+            .await
+            .unwrap();
+        service.uninstall_async(&id).await.unwrap();
+    }
+}
+
+#[tokio::test]
+async fn a_busy_plugins_queue_does_not_exhaust_global_execution_capacity() {
+    let (_root, service, data) = queue_test_service("json_lines", "busy-queue");
+    let other_package = tempfile::tempdir().unwrap();
+    write_queue_plugin(other_package.path(), "json_lines", "other-queue");
+    service
+        .install_from_dir(other_package.path(), true)
+        .unwrap();
+    let first = start_queue_hold(&service, "busy-queue");
+    wait_for_marker(&data.join("started")).await;
+    let mut waiting = Vec::new();
+    for _ in 0..20 {
+        let service = service.clone();
+        waiting.push(tokio::spawn(async move {
+            service
+                .invoke_plugin("busy-queue", queue_request("ping", 5))
+                .await
+        }));
+    }
+    tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+    let response = tokio::time::timeout(
+        std::time::Duration::from_secs(2),
+        service.invoke_plugin("other-queue", queue_request("ping", 5)),
+    )
+    .await
+    .unwrap()
+    .unwrap();
+    assert_eq!(response.output["action"], "ping");
+    fs::write(data.join("release"), "release").unwrap();
+    first.await.unwrap().unwrap();
+    for task in waiting {
+        task.await.unwrap().unwrap();
+    }
+    service.uninstall_async("busy-queue").await.unwrap();
+    service.uninstall_async("other-queue").await.unwrap();
+}
+
+fn queue_test_service(
+    protocol: &str,
+    id: &str,
+) -> (tempfile::TempDir, PluginService, std::path::PathBuf) {
+    init_test_config();
+    let root = tempfile::tempdir().unwrap();
+    let package = tempfile::tempdir().unwrap();
+    write_queue_plugin(package.path(), protocol, id);
+    let service = PluginService::new(root.path().join("plugins"), "plugin");
+    service.install_from_dir(package.path(), true).unwrap();
+    let data = niupanel_common::config::Config::global()
+        .plugins_dir
+        .join(".data/plugin")
+        .join(id);
+    (root, service, data)
+}
+
+fn queue_request(action: &str, timeout: u64) -> PluginInvokeRequest {
+    PluginInvokeRequest {
+        action: action.into(),
+        input: json!({}),
+        timeout_sec: Some(timeout),
+    }
+}
+
+fn start_queue_hold(
+    service: &PluginService,
+    id: &str,
+) -> tokio::task::JoinHandle<niupanel_common::error::Result<niupanel_plugin::PluginInvokeResponse>>
+{
+    let service = service.clone();
+    let id = id.to_owned();
+    tokio::spawn(async move { service.invoke_plugin(&id, queue_request("hold", 20)).await })
+}
+
+fn write_queue_plugin(path: &Path, protocol: &str, id: &str) {
+    fs::write(path.join("plugin.json"), serde_json::to_vec(&json!({
+        "schema_version": 2, "id": id, "name": "Queue test", "version": "0.1.0",
+        "description": "Queue lifecycle fixture", "runtime": "process", "protocol": protocol,
+        "entry": "run.py", "worker": { "min": 1, "max": 1, "idle_timeout_sec": 60 },
+        "actions": [
+            { "name": "hold", "callers": ["ui"], "timeout_sec": 20, "input_schema": { "type": "object" } },
+            { "name": "ping", "callers": ["ui"], "timeout_sec": 5, "input_schema": { "type": "object" } }
+        ]
+    })).unwrap()).unwrap();
+    fs::write(
+        path.join("run.py"),
+        r#"#!/usr/bin/env python3
+import json, os, sys, time
+from pathlib import Path
+data = Path(os.environ['NIUPANEL_PLUGIN_DATA_DIR'])
+for line in sys.stdin:
+    request = json.loads(line)
+    action = request['action']
+    with (data / 'executions').open('a') as log:
+        log.write(action + '\n')
+    if action == 'hold':
+        (data / 'started').write_text('started')
+        while not (data / 'release').exists():
+            time.sleep(.01)
+    print(json.dumps({'request_id': request['request_id'], 'ok': True,
+        'output': {'action': action, 'pid': os.getpid()}}), flush=True)
+"#,
+    )
+    .unwrap();
+    make_executable(&path.join("run.py"));
+}
+
+#[tokio::test]
 async fn process_sandbox_hides_host_files_and_clears_host_environment() {
     init_test_config();
     let root = tempfile::tempdir().expect("temp root");

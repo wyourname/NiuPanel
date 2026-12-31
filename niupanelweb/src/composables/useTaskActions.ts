@@ -1,17 +1,15 @@
-import { useTaskStore } from '../stores/tasks'
-import { useAppStore } from '../stores/app'
-import type { Env, Task } from '@/types'
-import { useTaskBulkActions } from './useTaskBulkActions'
-import { useTaskDeleteConfirmation } from './useTaskDeleteConfirmation'
-import { useTaskDialogState } from './useTaskDialogState'
-import { useTaskScriptDialog } from './useTaskScriptDialog'
-import { useTaskSelection } from './useTaskSelection'
-
-export type { Task, Env }
+import { useTaskStore } from "../stores/tasks";
+import { useAppStore } from "../stores/app";
+import type { Task } from "@/types";
+import { useTaskBulkActions } from "./useTaskBulkActions";
+import { useTaskDeleteConfirmation } from "./useTaskDeleteConfirmation";
+import { useTaskDialogState } from "./useTaskDialogState";
+import { useTaskScriptDialog } from "./useTaskScriptDialog";
+import { useTaskSelection } from "./useTaskSelection";
 
 export function useTaskActions() {
-  const taskStore = useTaskStore()
-  const appStore = useAppStore()
+  const taskStore = useTaskStore();
+  const appStore = useAppStore();
 
   const {
     selectedIds,
@@ -19,16 +17,14 @@ export function useTaskActions() {
     handleSelectAll,
     clearAllSelection,
     handleMobileSelection,
-  } = useTaskSelection(taskStore)
+  } = useTaskSelection(taskStore);
 
   // Basic Actions
   const handleToggleEnable = (task: Task, val: boolean) => {
-    taskStore.toggleEnable(task, val)
-  }
+    taskStore.toggleEnable(task, val);
+  };
 
   const {
-    wizardVisible,
-    editingTask,
     logVisible,
     currentLogTask,
     shareVisible,
@@ -37,12 +33,11 @@ export function useTaskActions() {
     currentTaskForVariables,
     openCreate,
     openEdit,
-    handleWizardSuccess,
     openLogs,
     openVariableEditor,
     handleVariableEditSuccess,
     openShare,
-  } = useTaskDialogState({ appStore, taskStore })
+  } = useTaskDialogState({ appStore, taskStore });
 
   const {
     scriptEditorVisible,
@@ -52,16 +47,13 @@ export function useTaskActions() {
     isFileMode,
     handleEditScript,
     saveScript,
-  } = useTaskScriptDialog({ appStore, taskStore })
+  } = useTaskScriptDialog({ appStore, taskStore });
 
-  const {
-    handleDelete,
-    handleBulkDelete,
-  } = useTaskDeleteConfirmation({
+  const { handleDelete, handleBulkDelete } = useTaskDeleteConfirmation({
     clearAllSelection,
     selectedIds,
     taskStore,
-  })
+  });
 
   const {
     handleBulkRun,
@@ -79,13 +71,11 @@ export function useTaskActions() {
     shareVisible,
     taskStore,
     tasksToShare,
-  })
+  });
 
   return {
     selectedIds,
     selectedTasks,
-    wizardVisible,
-    editingTask,
     logVisible,
     currentLogTask,
     shareVisible,
@@ -103,7 +93,6 @@ export function useTaskActions() {
     handleToggleEnable,
     openCreate,
     openEdit,
-    handleWizardSuccess,
     openLogs,
     handleEditScript,
     saveScript,
@@ -120,6 +109,6 @@ export function useTaskActions() {
     handleBulkDisable,
     handleBulkPin,
     handleBulkUnpin,
-    handleBulkShare
-  }
+    handleBulkShare,
+  };
 }

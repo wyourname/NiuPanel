@@ -1,11 +1,9 @@
-mod pnpm;
 mod prebuilt;
 
 use crate::sys::tools::ToolService;
 use niupanel_common::config::Config;
 use niupanel_common::error::{AppError, Result};
 use niupanel_common::info;
-use pnpm::PnpmManager;
 use serde::Deserialize;
 use std::collections::HashMap;
 use std::ffi::OsString;
@@ -14,6 +12,7 @@ use std::time::Duration;
 use tokio::sync::mpsc::UnboundedSender;
 
 const DEFAULT_NODE_DIST_MIRROR: &str = "https://mirrors.ustc.edu.cn/node/";
+const DEFAULT_NPM_REGISTRY: &str = "https://registry.npmmirror.com/";
 static PACKAGE_LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 
 const DEFAULT_VERSION_FILE: &str = "default-version";
@@ -39,19 +38,6 @@ struct NodeRelease {
 }
 
 impl NodeEnvironment {
-    pub fn get_pnpm_bin() -> PathBuf {
-        PnpmManager::resolve_bin().unwrap_or_else(|| PathBuf::from("pnpm"))
-    }
-
-    pub async fn ensure_pnpm_installed(
-        mirrors: Option<&HashMap<String, String>>,
-    ) -> Result<PathBuf> {
-        let empty = HashMap::new();
-        let pnpm = PnpmManager::ensure_installed(mirrors.unwrap_or(&empty)).await?;
-        info!("Using pnpm from {}", pnpm.display());
-        Ok(pnpm)
-    }
-
     /// 打开已有的 Node 环境。该操作不下载运行时。
     pub fn open(
         _env_dir: PathBuf,
@@ -148,6 +134,14 @@ impl NodeEnvironment {
         } else {
             Self::shared_bin_for_version(version).join("node")
         }
+    }
+
+    pub fn npm_cli_for_version(version: &str) -> PathBuf {
+        Self::shared_root_for_version(version).join("runtime/lib/node_modules/npm/bin/npm-cli.js")
+    }
+
+    pub fn npm_cache_dir() -> PathBuf {
+        absolute_config_path(Config::global().runtimes_dir.join("node").join("npm-cache"))
     }
 
     pub fn package_install_path(pkg: &str) -> PathBuf {
@@ -331,20 +325,23 @@ impl NodeEnvironment {
                 "Node version must be specified for package install".to_string(),
             )
         })?;
-        let _ =
-            sender.send("依赖操作将串行执行；下载并发 2，构建并发 1。等待安装锁...".to_string());
+        let _ = sender.send("依赖操作将串行执行。等待安装锁...".to_string());
         let _guard = PACKAGE_LOCK.lock().await;
         Self::ensure_runtime_project(&version, &self.mirrors).await?;
-        Self::ensure_pnpm_installed(Some(&self.mirrors)).await?;
         let shared_root = Self::shared_root_for_version(&version);
+        let node_bin = Self::node_bin_for_version(&version);
+        let npm_cli = Self::npm_cli_for_version(&version);
         let package_list = packages.join(" ");
         let _ = sender.send(format!(
-            "Installing packages '{}' with pnpm...",
+            "Installing packages '{}' with npm...",
             package_list
         ));
         let mut args = vec![
-            "add".to_string(),
-            "--save-prod".to_string(),
+            npm_cli.to_string_lossy().to_string(),
+            "install".to_string(),
+            "--save".to_string(),
+            "--no-audit".to_string(),
+            "--no-fund".to_string(),
             "--".to_string(),
         ];
         args.extend_from_slice(packages);
@@ -352,11 +349,11 @@ impl NodeEnvironment {
         Self::inject_shared_dependency_env(&mut envs, &version);
 
         ToolService::run_streaming(
-            &Self::get_pnpm_bin(),
+            &node_bin,
             &args,
             Some(&shared_root),
             Some(&envs),
-            &format!("pnpm add {} ({version})", package_list),
+            &format!("npm install {} ({version})", package_list),
             sender,
         )
         .await
@@ -370,25 +367,27 @@ impl NodeEnvironment {
         let version = self.resolved_version().await?;
         let _guard = PACKAGE_LOCK.lock().await;
         Self::ensure_runtime_project(&version, &self.mirrors).await?;
-        Self::ensure_pnpm_installed(Some(&self.mirrors)).await?;
         let shared_root = Self::shared_root_for_version(&version);
+        let node_bin = Self::node_bin_for_version(&version);
+        let npm_cli = Self::npm_cli_for_version(&version);
         let mut envs = self.runtime_envs()?;
         Self::inject_shared_dependency_env(&mut envs, &version);
         let args = vec![
-            "remove".to_string(),
+            npm_cli.to_string_lossy().to_string(),
+            "uninstall".to_string(),
+            "--save".to_string(),
+            "--no-audit".to_string(),
+            "--no-fund".to_string(),
             "--".to_string(),
             package_name.to_string(),
         ];
-        let _ = sender.send(format!(
-            "Uninstalling package {} with pnpm...",
-            package_name
-        ));
+        let _ = sender.send(format!("Uninstalling package {} with npm...", package_name));
         ToolService::run_streaming(
-            &Self::get_pnpm_bin(),
+            &node_bin,
             &args,
             Some(&shared_root),
             Some(&envs),
-            "pnpm remove",
+            "npm uninstall",
             sender,
         )
         .await
@@ -398,35 +397,40 @@ impl NodeEnvironment {
         let version = self.resolved_version().await?;
         let _guard = PACKAGE_LOCK.lock().await;
         Self::ensure_runtime_project(&version, &self.mirrors).await?;
-        Self::ensure_pnpm_installed(Some(&self.mirrors)).await?;
         let shared_root = Self::shared_root_for_version(&version);
+        let node_bin = Self::node_bin_for_version(&version);
+        let npm_cli = Self::npm_cli_for_version(&version);
+        let npm_cli_str = npm_cli.to_string_lossy().to_string();
         let mut envs = self.runtime_envs()?;
         Self::inject_shared_dependency_env(&mut envs, &version);
+        // npm ls may exit non-zero on extraneous/peer warnings while still returning valid JSON.
         let output = ToolService::capture_output(
-            &Self::get_pnpm_bin(),
-            &["list", "--depth=0", "--json"],
+            &node_bin,
+            &[&npm_cli_str, "ls", "--depth=0", "--json"],
             Some(&shared_root),
             Some(&envs),
         )
         .await?;
         let stdout = String::from_utf8_lossy(&output.stdout);
         if stdout.trim().is_empty() {
+            if !output.status.success() {
+                let stderr = String::from_utf8_lossy(&output.stderr);
+                return Err(AppError::Environment(format!(
+                    "npm ls failed: {}",
+                    stderr.trim()
+                )));
+            }
             return Ok(serde_json::json!({ "dependencies": {} }).to_string());
         }
 
-        let value: serde_json::Value = serde_json::from_str(&stdout)
-            .map_err(|error| AppError::Environment(format!("Invalid pnpm list output: {error}")))?;
-        let mut project = value
-            .as_array()
-            .and_then(|projects| projects.first())
-            .cloned()
-            .unwrap_or(value);
-        if let Some(object) = project.as_object_mut() {
+        let mut value: serde_json::Value = serde_json::from_str(&stdout)
+            .map_err(|error| AppError::Environment(format!("Invalid npm ls output: {error}")))?;
+        if let Some(object) = value.as_object_mut() {
             object
                 .entry("dependencies")
                 .or_insert_with(|| serde_json::json!({}));
         }
-        serde_json::to_string(&project).map_err(|error| AppError::Generic(error.to_string()))
+        serde_json::to_string(&value).map_err(|error| AppError::Generic(error.to_string()))
     }
 
     pub async fn list_available_node_versions(
@@ -495,8 +499,8 @@ impl NodeEnvironment {
     }
 
     pub fn runtime_envs(&self) -> Result<HashMap<String, String>> {
-        let mut envs = PnpmManager::build_env(Some(&self.mirrors));
-        envs.insert("NO_COLOR".to_string(), "1".to_string());
+        let mut envs = self.mirrors.clone();
+        apply_npm_runtime_envs(&mut envs, &Self::npm_cache_dir());
         Ok(envs)
     }
 
@@ -539,8 +543,9 @@ impl NodeEnvironment {
             .await
             .map_err(AppError::Io)?;
         ensure_shared_package_json(&shared_root).await?;
-        ensure_pnpm_workspace(&shared_root, mirrors).await?;
-        if node_matches_version(&Self::node_bin_for_version(version), version).await {
+        if node_matches_version(&Self::node_bin_for_version(version), version).await
+            && Self::npm_cli_for_version(version).is_file()
+        {
             return Ok(());
         }
         prebuilt::install(&shared_root, version, &node_dist_mirror(mirrors)?).await
@@ -583,24 +588,32 @@ async fn ensure_shared_package_json(shared_root: &Path) -> Result<()> {
         .map_err(AppError::Io)
 }
 
-async fn ensure_pnpm_workspace(
-    shared_root: &Path,
-    mirrors: &HashMap<String, String>,
-) -> Result<()> {
-    let mirror = node_dist_mirror(mirrors)?;
-    let quoted =
-        serde_json::to_string(&mirror).map_err(|error| AppError::Generic(error.to_string()))?;
-    let content = format!(
-        "networkConcurrency: 2\nchildConcurrency: 1\nnodeDownloadMirrors:\n  release: {quoted}\n"
+fn apply_npm_runtime_envs(envs: &mut HashMap<String, String>, cache_dir: &Path) {
+    let registry = envs
+        .get("npm_config_registry")
+        .or_else(|| envs.get("NPM_CONFIG_REGISTRY"))
+        .filter(|value| !value.trim().is_empty())
+        .cloned()
+        .unwrap_or_else(|| DEFAULT_NPM_REGISTRY.to_string());
+    envs.insert("npm_config_registry".to_string(), registry.clone());
+    envs.insert("NPM_CONFIG_REGISTRY".to_string(), registry);
+    envs.insert(
+        "npm_config_cache".to_string(),
+        cache_dir.to_string_lossy().to_string(),
     );
-    tokio::fs::write(shared_root.join("pnpm-workspace.yaml"), content)
-        .await
-        .map_err(AppError::Io)
+    envs.insert(
+        "npm_config_update_notifier".to_string(),
+        "false".to_string(),
+    );
+    envs.insert("npm_config_fund".to_string(), "false".to_string());
+    envs.insert("npm_config_audit".to_string(), "false".to_string());
+    envs.insert("NO_COLOR".to_string(), "1".to_string());
 }
 
 fn node_dist_mirror(mirrors: &HashMap<String, String>) -> Result<String> {
     let value = mirrors
-        .get("PNPM_NODE_DIST_MIRROR")
+        .get("NODE_DIST_MIRROR")
+        .or_else(|| mirrors.get("PNPM_NODE_DIST_MIRROR"))
         .or_else(|| mirrors.get("FNM_NODE_DIST_MIRROR"))
         .map(String::as_str)
         .unwrap_or(DEFAULT_NODE_DIST_MIRROR)
@@ -757,5 +770,27 @@ mod tests {
         let armv7 = node_version_catalog_from_releases(releases(), Some("linux-armv7l"));
         assert_eq!(armv7.recommended_lts.as_deref(), Some("22.23.1"));
         assert!(!armv7.versions.contains("v24.18.0"));
+    }
+
+    #[test]
+    fn runtime_envs_sets_both_cases_of_npm_registry() {
+        let mut envs = std::collections::HashMap::new();
+        envs.insert(
+            "npm_config_registry".to_string(),
+            "https://registry.npmjs.org/".to_string(),
+        );
+        super::apply_npm_runtime_envs(&mut envs, std::path::Path::new("/tmp/npm-cache"));
+        assert_eq!(
+            envs.get("npm_config_registry").map(String::as_str),
+            Some("https://registry.npmjs.org/")
+        );
+        assert_eq!(
+            envs.get("NPM_CONFIG_REGISTRY").map(String::as_str),
+            Some("https://registry.npmjs.org/")
+        );
+        assert_eq!(
+            envs.get("npm_config_cache").map(String::as_str),
+            Some("/tmp/npm-cache")
+        );
     }
 }

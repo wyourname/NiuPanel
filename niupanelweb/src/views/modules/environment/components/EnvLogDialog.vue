@@ -8,11 +8,12 @@
     mobile-mode="fullscreen"
     destroy-on-close
     append-to-body
+    @opened="handleDialogOpened"
   >
     <template #header-actions>
       <button
         type="button"
-        class="mobile-touch-target cursor-pointer rounded-md px-2 text-[10px] font-semibold text-secondary flex-center gap-1.5 transition-colors hover:bg-soft hover:text-default"
+        class="mobile-touch-target h-8 cursor-pointer rounded-md px-2.5 text-xs font-medium text-secondary flex-center gap-1.5 transition-colors hover:bg-soft hover:text-default"
         title="清空当前日志视图"
         aria-label="清空当前日志视图"
         @click="clear"
@@ -25,8 +26,7 @@
     <div
       class="environment-log-shell flex h-full min-h-[420px] flex-col overflow-hidden bg-[var(--editor-bg)] md:h-[min(640px,72vh)]"
     >
-      <LogConnectionStatus :state="connectionState" @retry="emit('retry-connection')" />
-      <div class="relative min-h-0 flex-1 overflow-hidden">
+      <div class="relative flex min-h-0 flex-1 flex-col overflow-hidden">
         <LogViewer
           ref="logViewerRef"
           :is-mobile="isMobile"
@@ -42,7 +42,6 @@
 import { useMobileBackCloseAction } from "@/composables/useMobileBackCloseAction";
 import { useAppStore } from "@/stores/app";
 import { computed, ref } from "vue";
-import LogConnectionStatus from "@/components/common/LogConnectionStatus.vue";
 import type { LogConnectionState } from "@/utils/logConnection";
 import LogViewer from "../../../../components/common/LogViewer.vue";
 import ResponsiveDialog from "../../../../components/common/ResponsiveDialog.vue";
@@ -95,12 +94,21 @@ const setSearch = (query: string, onlyShowMatches?: boolean) => {
   logViewerRef.value?.setSearch?.(query, onlyShowMatches);
 };
 
+const forceUpdate = () => {
+  logViewerRef.value?.forceUpdate?.();
+};
+
+const handleDialogOpened = () => {
+  forceUpdate();
+};
+
 const toggleWrap = () => {
   logViewerRef.value?.toggleWrap?.();
 };
 
 defineExpose({
   clear,
+  forceUpdate,
   init,
   reset,
   scrollToBottom,

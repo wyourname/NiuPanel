@@ -1,10 +1,55 @@
 <template>
-  <template v-if="!isMobile">
+  <section
+    v-if="!loading && !totalTasks && !searchQuery && statusFilter === 'all'"
+    class="task-first-run"
+  >
+    <div class="task-first-copy">
+      <h1>任务</h1>
+      <div class="task-first-message">
+        <h2>把重复的事，<br />交给脚本。</h2>
+        <p>
+          从一个脚本或一条命令开始。<br />按需定时，随时查看每次运行的结果。
+        </p>
+        <div class="task-first-actions">
+          <el-button type="primary" @click="emit('create')"
+            ><span class="i-ep-plus mr-2"></span>创建第一个任务</el-button
+          ><el-button text @click="emit('quick-create')"
+            >从 URL 导入<span class="i-ep-top-right ml-2"></span
+          ></el-button>
+        </div>
+      </div>
+    </div>
+    <div class="task-first-guide">
+      <h2>一个任务，三个步骤</h2>
+      <div>
+        <span class="i-carbon-terminal"></span>
+        <section>
+          <h3>放入脚本</h3>
+          <p>上传文件、粘贴 URL，或直接输入命令。</p>
+        </section>
+      </div>
+      <div>
+        <span class="i-ep-clock"></span>
+        <section>
+          <h3>安排时间</h3>
+          <p>手动执行或设定定时，按你的节奏来。</p>
+        </section>
+      </div>
+      <div>
+        <span class="i-ep-document"></span>
+        <section>
+          <h3>查看结果</h3>
+          <p>日志、历史和脚本，在任务里就能找到。</p>
+        </section>
+      </div>
+    </div>
+  </section>
+  <section v-else class="task-desk">
     <TaskDesktopNavigator
+      :expanded="true"
       v-model:search-query="searchQueryValue"
       v-model:selection-mode="selectionModeValue"
       v-model:status-filter="statusFilterValue"
-      :all-tasks="allTasks"
       :loading="loading"
       :no-more="noMore"
       :selected-ids="selectedIds"
@@ -20,7 +65,9 @@
       @bulk-share="emit('bulk-share')"
       @bulk-stop="emit('bulk-stop')"
       @cancel-selection="emit('cancel-selection')"
-      @context-command="(command, task) => emit('context-command', command, task)"
+      @context-command="
+        (command, task) => emit('context-command', command, task)
+      "
       @create="emit('create')"
       @delete="emit('delete', $event)"
       @load-more="emit('load-more')"
@@ -29,46 +76,13 @@
       @run="emit('run', $event)"
       @select-all="emit('select-all')"
       @select-task="emit('select-task', $event)"
-      @selection-change="(task, selected) => emit('selection-change', task, selected)"
+      @selection-change="
+        (task, selected) => emit('selection-change', task, selected)
+      "
       @stop="emit('stop', $event)"
       @toggle-enable="(task, enabled) => emit('toggle-enable', task, enabled)"
     />
-
-    <TaskDesktopWorkspace
-      ref="workspaceRef"
-      v-model:active-tab="activeTabValue"
-      v-model:log-search-query="logSearchQueryValue"
-      v-model:script-content="scriptContentValue"
-      v-model:show-search="showSearchValue"
-      :log-progress-value="logProgressValue"
-      :log-qr-code-data="logQrCodeData"
-      :runs="runs"
-      :selected-run-id="selectedRunId"
-      :show-log-progress="showLogProgress"
-      :script-language="scriptLanguage"
-      :script-loading="scriptLoading"
-      :script-editor-options="scriptEditorOptions"
-      :script-saving="scriptSaving"
-      :task="task"
-      :timeline-has-more="timelineHasMore"
-      :timeline-loading="timelineLoading"
-      :timeline-page="timelinePage"
-      @action="emit('action', $event)"
-      @back="emit('back')"
-      @detail-command="emit('detail-command', $event)"
-      @edit="emit('edit', $event)"
-      @expand-qr="emit('expand-qr')"
-      @load-more-timeline="emit('load-more-timeline')"
-      @refresh-timeline="emit('refresh-timeline')"
-      @save-script="emit('save-script')"
-      @script-editor-mount="emit('script-editor-mount', $event)"
-      @select-timeline="emit('select-timeline', $event)"
-      @toggle-search="emit('toggle-search')"
-      @ui-event="emit('ui-event', $event)"
-      @variables-saved="emit('variables-saved')"
-      @view-log="(logPath, runId) => emit('view-log', logPath, runId)"
-    />
-  </template>
+  </section>
 </template>
 
 <script setup lang="ts">
@@ -89,14 +103,11 @@ import type {
   TaskScriptEditorRef,
 } from "../../composables/taskPageTypes";
 import TaskDesktopNavigator from "./TaskDesktopNavigator.vue";
-import TaskDesktopWorkspace from "./TaskDesktopWorkspace.vue";
 
 type TaskDesktopLayoutExpose = TaskLogViewerRef & TaskFocusableRef;
 
 const props = defineProps<{
   activeTab: TaskDetailTab;
-  allTasks: Task[];
-  isMobile: boolean;
   loading: boolean;
   logProgressValue: number;
   logQrCodeData: string | null;
@@ -169,13 +180,11 @@ const emit = defineEmits<{
   (event: "view-log", logPath: string, runId: number): void;
 }>();
 
-const model = <T,>(
-  get: () => T,
-  update: (value: T) => void,
-) => computed({
-  get,
-  set: update,
-});
+const model = <T,>(get: () => T, update: (value: T) => void) =>
+  computed({
+    get,
+    set: update,
+  });
 
 const activeTabValue = model(
   () => props.activeTab,
@@ -224,3 +233,106 @@ defineExpose({
   writeln: (data: string) => workspaceRef.value?.writeln?.(data),
 });
 </script>
+
+<style scoped>
+.task-desk {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  background: transparent;
+}
+.task-desk-inspector {
+  min-width: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+.task-first-run {
+  display: flex;
+  flex: 1;
+  gap: 80px;
+  min-width: 0;
+  padding: 36px;
+  overflow: auto;
+  background: var(--bg-card);
+}
+.task-first-copy {
+  display: flex;
+  flex: 1.2;
+  flex-direction: column;
+}
+.task-first-copy > h1 {
+  margin: 0;
+  font-size: 30px;
+  font-weight: 650;
+  letter-spacing: -0.035em;
+}
+.task-first-message {
+  margin: auto 0;
+  padding: 56px 0 90px;
+}
+.task-first-message h2 {
+  margin: 0;
+  font-size: clamp(30px, 3.3vw, 48px);
+  line-height: 1.4;
+  font-weight: 600;
+  letter-spacing: -0.035em;
+}
+.task-first-message p {
+  margin: 24px 0;
+  font-size: 14px;
+  line-height: 1.9;
+  color: var(--text-secondary);
+}
+.task-first-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.task-first-actions :deep(.el-button) {
+  min-height: 42px;
+  margin-left: 0;
+}
+.task-first-guide {
+  display: flex;
+  flex: 1;
+  max-width: 420px;
+  flex-direction: column;
+  justify-content: center;
+}
+.task-first-guide > h2 {
+  margin: 0 0 24px;
+  font-size: 16px;
+  font-weight: 600;
+}
+.task-first-guide > div {
+  display: flex;
+  gap: 18px;
+  padding: 24px 0;
+  border-top: 1px solid var(--border-light);
+}
+.task-first-guide > div > span {
+  margin-top: 3px;
+  font-size: 23px;
+  color: var(--brand-primary);
+  flex-shrink: 0;
+}
+.task-first-guide h3 {
+  margin: 0 0 9px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.task-first-guide p {
+  margin: 0;
+  font-size: 13px;
+  color: var(--text-secondary);
+  line-height: 1.8;
+}
+@media (max-width: 1000px) {
+  .task-first-run {
+    gap: 36px;
+  }
+}
+</style>

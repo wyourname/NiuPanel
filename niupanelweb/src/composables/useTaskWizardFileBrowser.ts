@@ -32,6 +32,15 @@ export function useTaskWizardFileBrowser({
   const browserItems = ref<TaskWizardBrowserItem[]>([]);
   const browserLoading = ref(false);
   const uploadedFile = ref<File | null>(null);
+  const suggestedName = ref("");
+  const applySuggestedName = (name: string) => {
+    if (
+      !isEdit.value &&
+      (!form.name.trim() || form.name === suggestedName.value)
+    )
+      form.name = name;
+    suggestedName.value = name;
+  };
 
   const pathParts = computed(() =>
     currentPath.value ? currentPath.value.split("/") : [],
@@ -49,8 +58,9 @@ export function useTaskWizardFileBrowser({
 
       browserItems.value = (res.data || [])
         .map((item) => ({ ...item }))
-        .sort((a: TaskWizardBrowserItem, b: TaskWizardBrowserItem) =>
-          Number(b.is_dir) - Number(a.is_dir),
+        .sort(
+          (a: TaskWizardBrowserItem, b: TaskWizardBrowserItem) =>
+            Number(b.is_dir) - Number(a.is_dir),
         );
     } catch {
       browserItems.value = [];
@@ -97,9 +107,7 @@ export function useTaskWizardFileBrowser({
       navigate(parentDir);
     }
 
-    if (!isEdit.value) {
-      form.name = item.name;
-    }
+    applySuggestedName(item.name);
 
     const inferredEnv = inferScriptEnvironment(
       item.name,
@@ -113,9 +121,7 @@ export function useTaskWizardFileBrowser({
   const applyUploadedFile = (file: File) => {
     uploadedFile.value = file;
 
-    if (!isEdit.value) {
-      form.name = file.name;
-    }
+    applySuggestedName(file.name);
 
     const inferredEnv = inferScriptEnvironment(
       file.name,
