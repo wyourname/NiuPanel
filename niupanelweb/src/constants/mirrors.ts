@@ -20,11 +20,12 @@ export const NODE_MIRRORS = [
 ]
 
 export const SHELL_MIRRORS = [
-  { name: '官方源', url: 'http://deb.debian.org/debian' },
-  { name: '清华源', url: 'https://mirrors.tuna.tsinghua.edu.cn/debian/' },
-  { name: '阿里源', url: 'https://mirrors.aliyun.com/debian/' },
-  { name: '中科大', url: 'https://mirrors.ustc.edu.cn/debian/' },
-  { name: '华为源', url: 'https://repo.huaweicloud.com/debian/' },
+  { name: '官方源', url: 'https://deb.debian.org/debian' },
+  { name: '清华源', url: 'https://mirrors.tuna.tsinghua.edu.cn/debian' },
+  { name: '阿里源', url: 'https://mirrors.aliyun.com/debian' },
+  { name: '中科大源', url: 'https://mirrors.ustc.edu.cn/debian' },
+  { name: '华为源', url: 'https://repo.huaweicloud.com/debian' },
+  { name: '腾讯源', url: 'https://mirrors.cloud.tencent.com/debian' },
 ]
 
 export const NODE_DIST_MIRRORS = [

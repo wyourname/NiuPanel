@@ -3,6 +3,7 @@
     <el-table
       :data="data"
       height="100%"
+      empty-text="暂无中转文件"
       style="width: 100%"
       stripe
       v-loading="loading"

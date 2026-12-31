@@ -7,82 +7,131 @@
       class="task-wizard-content task-composer-content custom-scrollbar"
       v-loading="initializing"
     >
-      <section
-        ref="sourcePane"
-        class="task-composer-source custom-scrollbar"
-        :aria-labelledby="`${composerId}-source`"
-      >
-        <header class="composer-section-heading">
-          <h2 :id="`${composerId}-source`">脚本来源</h2>
-        </header>
-        <TaskWizardScriptStep
-          v-model:script-url="scriptUrl"
-          :allow-url="!isEdit"
-          :url-error="sourceError"
-          v-model:command="form.command"
-          v-model:path="form.path"
-          v-model:script-source-mode="scriptSourceMode"
-          v-model:search-query="searchQuery"
-          :browser-items="browserItems"
-          :browser-loading="browserLoading"
-          :current-path="currentPath"
-          :path-parts="pathParts"
-          :uploaded-file="uploadedFile"
-          @browser-item-click="handleBrowserItemClick"
-          @clear-uploaded-file="uploadedFile = null"
-          @navigate="navigate"
-          @navigate-up="navigateUp"
-          @script-upload="handleScriptUpload"
-        />
-        <p
-          v-if="sourceError && scriptSourceMode !== 'url'"
-          class="composer-source-error"
-          role="alert"
-        >
-          {{ sourceError }}
-        </p>
-      </section>
-      <section
-        ref="configPane"
-        class="task-composer-config custom-scrollbar"
-        :aria-labelledby="`${composerId}-config`"
-      >
-        <header class="composer-section-heading">
-          <h2 :id="`${composerId}-config`">运行配置</h2>
-        </header>
-        <TaskWizardDetailsStep
-          ref="detailsStepRef"
-          v-model:cron-description="cronDescription"
-          v-model:cron-valid="cronValid"
-          :all-tasks="allTasks"
-          :form="form"
-          :initial-task-id="props.initialData?.id"
-        >
-          <template #runtime>
-            <TaskWizardEnvironmentStep
-              section="runtime"
-              v-model:variable-mode="variableMode"
-              v-model:variables-bulk="variablesBulk"
-              :form="form"
-              :node-versions="nodeVersions"
-              :python-versions="pythonVersions"
-              :variables-list="variablesList"
-              @environment-installed="refreshEnvironments"
-              @runtime-busy="runtimeInstalling = $event"
-            />
-          </template>
-        </TaskWizardDetailsStep>
-        <TaskWizardEnvironmentStep
-          section="options"
-          v-model:variable-mode="variableMode"
-          v-model:variables-bulk="variablesBulk"
-          :form="form"
-          :node-versions="nodeVersions"
-          :python-versions="pythonVersions"
-          :variables-list="variablesList"
-        />
-      </section>
+      <div class="task-composer-grid">
+        <div ref="sourcePane" class="task-composer-column">
+          <section
+            class="composer-card"
+            :aria-labelledby="`${composerId}-source`"
+          >
+            <header class="composer-card__header">
+              <div class="composer-card__title">
+                <span class="i-ep-document composer-card__icon" aria-hidden="true"></span>
+                <h2 :id="`${composerId}-source`">脚本来源</h2>
+              </div>
+              <span class="composer-card__meta truncate" :title="sourceBadge">
+                {{ sourceBadge }}
+              </span>
+            </header>
+            <div class="composer-card__body">
+              <TaskWizardScriptStep
+                v-model:script-url="scriptUrl"
+                :allow-url="!isEdit"
+                :url-error="sourceError"
+                v-model:command="form.command"
+                v-model:path="form.path"
+                v-model:script-source-mode="scriptSourceMode"
+                v-model:search-query="searchQuery"
+                :browser-items="browserItems"
+                :browser-loading="browserLoading"
+                :current-path="currentPath"
+                :path-parts="pathParts"
+                :uploaded-file="uploadedFile"
+                @browser-item-click="handleBrowserItemClick"
+                @clear-uploaded-file="uploadedFile = null"
+                @navigate="navigate"
+                @navigate-up="navigateUp"
+                @script-upload="handleScriptUpload"
+              />
+              <p
+                v-if="sourceError && scriptSourceMode !== 'url'"
+                class="composer-source-error"
+                role="alert"
+              >
+                {{ sourceError }}
+              </p>
+            </div>
+          </section>
+
+          <section
+            class="composer-card"
+            :aria-labelledby="`${composerId}-runtime`"
+          >
+            <header class="composer-card__header">
+              <div class="composer-card__title">
+                <span class="i-ep-cpu composer-card__icon" aria-hidden="true"></span>
+                <h2 :id="`${composerId}-runtime`">运行环境</h2>
+              </div>
+              <span class="composer-card__meta truncate" :title="runtimeLabel">
+                {{ runtimeLabel }}
+              </span>
+            </header>
+            <div class="composer-card__body">
+              <TaskWizardEnvironmentStep
+                section="runtime"
+                v-model:variable-mode="variableMode"
+                v-model:variables-bulk="variablesBulk"
+                :form="form"
+                :node-versions="nodeVersions"
+                :python-versions="pythonVersions"
+                :variables-list="variablesList"
+                @environment-installed="refreshEnvironments"
+                @runtime-busy="runtimeInstalling = $event"
+              />
+            </div>
+          </section>
+        </div>
+
+        <div ref="configPane" class="task-composer-column">
+          <section
+            class="composer-card"
+            :aria-labelledby="`${composerId}-details`"
+          >
+            <header class="composer-card__header">
+              <div class="composer-card__title">
+                <span class="i-ep-calendar composer-card__icon" aria-hidden="true"></span>
+                <h2 :id="`${composerId}-details`">任务与计划</h2>
+              </div>
+              <span class="composer-card__meta">{{ scheduleLabel }}</span>
+            </header>
+            <div class="composer-card__body">
+              <TaskWizardDetailsStep
+                ref="detailsStepRef"
+                v-model:cron-description="cronDescription"
+                v-model:cron-valid="cronValid"
+                :form="form"
+              />
+            </div>
+          </section>
+
+          <section
+            class="composer-card"
+            :aria-labelledby="`${composerId}-options`"
+          >
+            <header class="composer-card__header">
+              <div class="composer-card__title">
+                <span class="i-ep-operation composer-card__icon" aria-hidden="true"></span>
+                <h2 :id="`${composerId}-options`">高级配置</h2>
+              </div>
+              <span class="composer-card__meta">可选</span>
+            </header>
+            <div class="composer-card__body composer-card__body--flush">
+              <TaskWizardEnvironmentStep
+                section="options"
+                v-model:variable-mode="variableMode"
+                v-model:variables-bulk="variablesBulk"
+                :all-tasks="allTasks"
+                :form="form"
+                :initial-task-id="props.initialData?.id"
+                :node-versions="nodeVersions"
+                :python-versions="pythonVersions"
+                :variables-list="variablesList"
+              />
+            </div>
+          </section>
+        </div>
+      </div>
     </div>
+
     <footer class="task-composer-footer">
       <p
         v-if="submitError"
@@ -91,7 +140,13 @@
       >
         {{ submitError }}
       </p>
-      <div class="task-composer-buttons ml-auto">
+      <div v-else class="task-composer-summary">
+        <span class="task-composer-summary__text truncate">{{
+          footerSummary
+        }}</span>
+        <span v-if="dirty" class="task-composer-dirty">未保存</span>
+      </div>
+      <div class="task-composer-buttons">
         <ToolbarButton
           :disabled="submitting || validating"
           variant="soft"
@@ -317,6 +372,41 @@ const urlFilename = computed(() => {
   if (validateTaskScriptUrl(scriptUrl.value)) return "";
   return getTaskScriptUrl(scriptUrl.value)?.filename || "";
 });
+const sourceModeLabels: Record<TaskWizardScriptSourceMode, string> = {
+  upload: "上传脚本",
+  url: "URL 导入",
+  file: "选择文件",
+  command: "输入命令",
+};
+const sourceBadge = computed(() => {
+  if (scriptSourceMode.value === "upload" && uploadedFile.value) {
+    return uploadedFile.value.name;
+  }
+  if (scriptSourceMode.value === "file" && form.path) {
+    return form.path.split("/").pop() || form.path;
+  }
+  if (scriptSourceMode.value === "url" && urlFilename.value) {
+    return urlFilename.value;
+  }
+  return sourceModeLabels[scriptSourceMode.value];
+});
+const runtimeLabel = computed(() => {
+  if (form.env_type === "python") {
+    return form.env_version ? `Python ${form.env_version}` : "Python";
+  }
+  if (form.env_type === "node") {
+    return form.env_version ? `Node.js ${form.env_version}` : "Node.js";
+  }
+  return "Shell";
+});
+const scheduleLabel = computed(() => {
+  if (form.enableRandom) return "随机执行";
+  if (form.cron_schedule?.trim()) return "定时执行";
+  return "手动执行";
+});
+const footerSummary = computed(
+  () => `${runtimeLabel.value} · ${scheduleLabel.value}`,
+);
 let suggestedUrlName = "";
 watch(urlFilename, (filename) => {
   if (!filename || scriptSourceMode.value !== "url") return;
@@ -429,50 +519,89 @@ onMounted(init);
   container-type: inline-size;
 }
 .task-composer-content {
-  display: grid;
-  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
   flex: 1;
-  min-height: 0;
-  min-width: 0;
-  overflow: hidden;
-}
-.task-composer-source,
-.task-composer-config {
   min-height: 0;
   min-width: 0;
   overflow-x: hidden;
   overflow-y: auto;
-  padding: 24px;
-}
-.task-composer-source {
+  padding: 20px;
   background: var(--bg-subtle);
-  border-right: 1px solid var(--border-light);
 }
-.task-composer-config {
+.task-composer-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+  align-items: start;
+  width: 100%;
+  max-width: 1120px;
+  margin: 0 auto;
+}
+.task-composer-column {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  min-width: 0;
+}
+.composer-card {
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--border-light);
+  border-radius: var(--radius-md);
   background: var(--bg-card);
 }
-.composer-section-heading {
-  margin: 0 0 22px;
+.composer-card__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 46px;
+  padding: 0 18px;
+  border-bottom: 1px solid var(--border-light);
+  background: var(--bg-card);
 }
-.composer-section-heading h2 {
+.composer-card__title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex-shrink: 0;
+}
+.composer-card__title h2 {
   margin: 0;
-  font-size: 16px;
-  font-weight: 650;
+  font-size: 14px;
+  font-weight: 600;
   color: var(--text-default);
 }
-.composer-section-heading p {
-  margin: 8px 0 0;
-  font-size: 12px;
-  line-height: 1.7;
+.composer-card__icon {
+  flex-shrink: 0;
+  font-size: 15px;
+  color: var(--el-color-primary);
+}
+.composer-card__meta {
+  max-width: 55%;
+  padding: 2px 8px;
+  border: 1px solid var(--border-light);
+  border-radius: var(--radius-sm);
+  background: var(--bg-subtle);
   color: var(--text-secondary);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.5;
+}
+.composer-card__body {
+  padding: 18px;
+}
+.composer-card__body--flush {
+  padding: 0;
 }
 .composer-source-error {
-  margin: 16px 0 0;
+  margin: 12px 0 0;
   padding: 10px 12px;
-  border-radius: 7px;
+  border-radius: var(--radius-sm);
   background: var(--danger-subtle-bg);
   color: var(--danger-subtle-text);
-  font-size: 13px;
+  font-size: 12px;
+  line-height: 1.5;
 }
 .task-composer-footer {
   display: flex;
@@ -480,17 +609,38 @@ onMounted(init);
   justify-content: space-between;
   flex-shrink: 0;
   gap: 16px;
-  min-height: 72px;
-  padding: 14px 20px;
+  min-height: 64px;
+  padding: 12px 20px;
   border-top: 1px solid var(--border-light);
   background: var(--bg-card);
+}
+.task-composer-summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+.task-composer-summary__text {
+  min-width: 0;
+}
+.task-composer-dirty {
+  flex-shrink: 0;
+  padding: 1px 7px;
+  border: 1px solid var(--warning-subtle-border, var(--border-light));
+  border-radius: var(--radius-sm);
+  background: var(--warning-subtle-bg);
+  color: var(--warning-subtle-text);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.5;
 }
 .task-composer-hint {
   margin: 0;
   min-width: 0;
-  color: var(--text-secondary);
   font-size: 12px;
-  line-height: 1.6;
+  line-height: 1.5;
 }
 .task-composer-buttons {
   display: flex;
@@ -499,47 +649,73 @@ onMounted(init);
   gap: 10px;
 }
 .task-composer :deep(.toolbar-button) {
-  min-height: 44px;
+  min-height: 38px;
 }
 .task-composer-content :deep(.el-input__wrapper),
-.task-composer-content :deep(.el-select__wrapper) {
+.task-composer-content :deep(.el-select__wrapper),
+.task-composer-content :deep(.runtime-static-field) {
   min-height: 40px;
 }
-.task-composer-content :deep(.el-form-item__label) {
-  font-weight: 600;
-  font-size: 13px;
+.task-composer-content :deep(.el-form-item) {
+  margin-bottom: 16px;
 }
-@container (max-width:860px) {
+.task-composer-content :deep(.el-form-item:last-child) {
+  margin-bottom: 0;
+}
+.task-composer-content :deep(.el-form-item__label) {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  line-height: 1.4;
+  padding-bottom: 6px;
+}
+.task-composer-content :deep(.segmented-tabs__item) {
+  min-height: 34px;
+}
+@container (max-width: 840px) {
   .task-composer-content {
-    display: block;
-    overflow-x: hidden;
-    overflow-y: auto;
+    padding: 16px;
   }
-  .task-composer-source,
-  .task-composer-config {
-    overflow: visible;
-    padding: 20px;
+  .task-composer-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
   }
-  .task-composer-source {
-    border-right: 0;
-    border-bottom: 1px solid var(--border-light);
+  .task-composer-column {
+    gap: 16px;
+  }
+  .composer-card__header {
+    padding: 0 16px;
+  }
+  .composer-card__body {
+    padding: 16px;
+  }
+  .composer-card__body--flush {
+    padding: 0;
   }
   .task-composer-footer {
     flex-wrap: wrap;
-    gap: 8px;
+    gap: 10px;
     padding: 12px 16px;
   }
+  .task-composer-summary,
   .task-composer-hint {
     flex: 1 1 100%;
-    font-size: 11px;
+    font-size: 12px;
   }
   .task-composer-buttons {
     justify-content: flex-end;
     width: 100%;
   }
-  .task-composer-content :deep(.el-input__wrapper),
-  .task-composer-content :deep(.el-select__wrapper) {
+  .task-composer :deep(.toolbar-button) {
     min-height: 44px;
+  }
+  .task-composer-content :deep(.el-input__wrapper),
+  .task-composer-content :deep(.el-select__wrapper),
+  .task-composer-content :deep(.runtime-static-field) {
+    min-height: 44px;
+  }
+  .task-composer-content :deep(.segmented-tabs__item) {
+    min-height: 38px;
   }
 }
 </style>

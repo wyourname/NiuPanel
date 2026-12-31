@@ -1,7 +1,14 @@
 <template>
-  <section class="min-w-0 rounded-lg border border-light bg-card p-4">
-    <h2 class="text-sm font-semibold">24 小时执行趋势</h2>
-    <div ref="trendChartRef" class="h-[280px] w-full"></div>
+  <section class="min-w-0 overflow-hidden rounded-md border border-light bg-card">
+    <div
+      class="flex min-h-10 items-center gap-2 border-b border-light/70 px-4 py-2"
+    >
+      <div class="i-ep-data-line text-sm text-primary" aria-hidden="true"></div>
+      <h2 class="m-0 text-[13px] font-bold text-default">24 小时执行趋势</h2>
+    </div>
+    <div class="p-3 md:p-4">
+      <div ref="trendChartRef" class="h-[210px] w-full md:h-[260px]"></div>
+    </div>
   </section>
 </template>
 <script setup lang="ts">

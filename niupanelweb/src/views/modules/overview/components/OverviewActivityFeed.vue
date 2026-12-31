@@ -1,20 +1,20 @@
 <template>
   <div class="grid w-full shrink-0 grid-cols-1">
     <div
-      class="flex min-h-[260px] flex-col overflow-hidden rounded-md border border-light bg-card"
+      class="flex flex-col overflow-hidden rounded-md border border-light bg-card md:min-h-[260px]"
     >
       <div
-        class="flex min-h-11 items-center justify-between border-b border-light/70 px-4 py-2.5"
+        class="flex min-h-10 items-center justify-between border-b border-light/70 px-4 py-2"
       >
         <div class="flex items-center gap-2">
-          <div class="i-ep-timer text-primary text-sm"></div>
+          <div class="i-ep-timer text-sm text-primary"></div>
           <span class="text-[13px] font-bold text-default">最近活动</span>
         </div>
         <el-button
           link
           type="primary"
           size="small"
-          class="!text-[11px] font-medium"
+          class="!text-xs font-medium"
           @click="emit('open-audit')"
         >
           查看审计日志
@@ -28,7 +28,7 @@
               <div
                 v-for="row in activity"
                 :key="`${row.task_name}-${row.time}`"
-                class="flex items-start gap-3 px-4 py-3"
+                class="flex items-start gap-3 px-3.5 py-3"
               >
                 <span
                   class="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full"
@@ -36,24 +36,30 @@
                 ></span>
                 <div class="min-w-0 flex-1">
                   <div class="flex items-start justify-between gap-3">
-                    <span class="truncate text-[12px] font-semibold text-default">
+                    <span class="truncate text-[13px] font-semibold text-default">
                       {{ row.task_name }}
                     </span>
-                    <span class="shrink-0 font-mono text-[10px] text-muted">
+                    <span class="shrink-0 font-mono text-[11px] text-muted">
                       {{ row.duration }}
                     </span>
                   </div>
                   <div class="mt-1 flex items-center justify-between gap-3">
-                    <span class="text-[10px] font-medium" :class="getStatusTextClass(row.status)">
+                    <span
+                      class="text-[11px] font-medium"
+                      :class="getStatusTextClass(row.status)"
+                    >
                       {{ getStatusLabel(row.status) }}
                     </span>
-                    <span class="font-mono text-[10px] text-muted">
+                    <span class="font-mono text-[11px] text-muted">
                       {{ formatDate(row.time) }}
                     </span>
                   </div>
                 </div>
               </div>
-              <div v-if="activity.length === 0" class="py-12 text-center text-[11px] text-muted">
+              <div
+                v-if="activity.length === 0"
+                class="py-8 text-center text-xs text-muted"
+              >
                 暂无运行活动
               </div>
             </div>
@@ -61,6 +67,7 @@
             <el-table
               v-else
               :data="activity"
+              empty-text="暂无运行活动"
               class="w-full h-full modern-overview-table"
               header-cell-class-name="!bg-transparent !text-muted text-[10px] font-semibold border-light/50"
             >

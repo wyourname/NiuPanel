@@ -500,24 +500,7 @@ impl NodeEnvironment {
 
     pub fn runtime_envs(&self) -> Result<HashMap<String, String>> {
         let mut envs = self.mirrors.clone();
-        let registry = envs
-            .get("npm_config_registry")
-            .or_else(|| envs.get("NPM_CONFIG_REGISTRY"))
-            .filter(|value| !value.trim().is_empty())
-            .cloned()
-            .unwrap_or_else(|| DEFAULT_NPM_REGISTRY.to_string());
-        envs.insert("npm_config_registry".to_string(), registry);
-        envs.insert(
-            "npm_config_cache".to_string(),
-            Self::npm_cache_dir().to_string_lossy().to_string(),
-        );
-        envs.insert(
-            "npm_config_update_notifier".to_string(),
-            "false".to_string(),
-        );
-        envs.insert("npm_config_fund".to_string(), "false".to_string());
-        envs.insert("npm_config_audit".to_string(), "false".to_string());
-        envs.insert("NO_COLOR".to_string(), "1".to_string());
+        apply_npm_runtime_envs(&mut envs, &Self::npm_cache_dir());
         Ok(envs)
     }
 
@@ -603,6 +586,28 @@ async fn ensure_shared_package_json(shared_root: &Path) -> Result<()> {
     tokio::fs::write(package_json, content)
         .await
         .map_err(AppError::Io)
+}
+
+fn apply_npm_runtime_envs(envs: &mut HashMap<String, String>, cache_dir: &Path) {
+    let registry = envs
+        .get("npm_config_registry")
+        .or_else(|| envs.get("NPM_CONFIG_REGISTRY"))
+        .filter(|value| !value.trim().is_empty())
+        .cloned()
+        .unwrap_or_else(|| DEFAULT_NPM_REGISTRY.to_string());
+    envs.insert("npm_config_registry".to_string(), registry.clone());
+    envs.insert("NPM_CONFIG_REGISTRY".to_string(), registry);
+    envs.insert(
+        "npm_config_cache".to_string(),
+        cache_dir.to_string_lossy().to_string(),
+    );
+    envs.insert(
+        "npm_config_update_notifier".to_string(),
+        "false".to_string(),
+    );
+    envs.insert("npm_config_fund".to_string(), "false".to_string());
+    envs.insert("npm_config_audit".to_string(), "false".to_string());
+    envs.insert("NO_COLOR".to_string(), "1".to_string());
 }
 
 fn node_dist_mirror(mirrors: &HashMap<String, String>) -> Result<String> {
@@ -765,5 +770,27 @@ mod tests {
         let armv7 = node_version_catalog_from_releases(releases(), Some("linux-armv7l"));
         assert_eq!(armv7.recommended_lts.as_deref(), Some("22.23.1"));
         assert!(!armv7.versions.contains("v24.18.0"));
+    }
+
+    #[test]
+    fn runtime_envs_sets_both_cases_of_npm_registry() {
+        let mut envs = std::collections::HashMap::new();
+        envs.insert(
+            "npm_config_registry".to_string(),
+            "https://registry.npmjs.org/".to_string(),
+        );
+        super::apply_npm_runtime_envs(&mut envs, std::path::Path::new("/tmp/npm-cache"));
+        assert_eq!(
+            envs.get("npm_config_registry").map(String::as_str),
+            Some("https://registry.npmjs.org/")
+        );
+        assert_eq!(
+            envs.get("NPM_CONFIG_REGISTRY").map(String::as_str),
+            Some("https://registry.npmjs.org/")
+        );
+        assert_eq!(
+            envs.get("npm_config_cache").map(String::as_str),
+            Some("/tmp/npm-cache")
+        );
     }
 }

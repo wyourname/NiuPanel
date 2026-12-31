@@ -26,6 +26,7 @@
           :data="jobs"
           v-loading="loading"
           height="100%"
+          empty-text="暂无环境任务"
           style="width: 100%; --el-table-bg-color: transparent; --el-table-tr-bg-color: transparent;"
           class="modern-table"
         >
@@ -55,26 +56,30 @@
           </el-table-column>
           <el-table-column
             label="操作"
-            :width="appStore.isMobile ? 80 : 100"
+            :width="appStore.isMobile ? 104 : 116"
             align="right"
           >
             <template #default="{ row }">
-              <el-button
-                v-if="row.status === 'Running' || row.status === 'Pending'"
-                size="small"
-                link
-                type="danger"
-                :disabled="cancelling === row.id"
-                @click="handleCancelJob(row)"
-                >取消</el-button
-              >
-              <el-button
-                size="small"
-                link
-                type="primary"
-                @click="emit('show-log', row.id, row.name)"
-                >日志</el-button
-              >
+              <div class="inline-flex items-center justify-end gap-2">
+                <el-button
+                  v-if="row.status === 'Running' || row.status === 'Pending'"
+                  size="small"
+                  link
+                  type="danger"
+                  class="!ml-0"
+                  :disabled="cancelling === row.id"
+                  @click="handleCancelJob(row)"
+                  >取消</el-button
+                >
+                <el-button
+                  size="small"
+                  link
+                  type="primary"
+                  class="!ml-0"
+                  @click="emit('show-log', row.id, row.name)"
+                  >日志</el-button
+                >
+              </div>
             </template>
           </el-table-column>
         </el-table>

@@ -14,17 +14,30 @@
       <template v-else>
         <div class="workbench-toolbar">
           <div class="workbench-summary">
-            <RouterLink to="/tasks">{{ stats.total }} 个任务</RouterLink>
-            <RouterLink :to="{ name: 'tasks', query: { status: 'Running' } }"
-              ><span class="status-dot bg-emerald-500"></span
-              >{{ stats.running }} 个运行中</RouterLink
+            <RouterLink to="/tasks" class="workbench-stat">
+              <span class="workbench-stat-value">{{ stats.total }}</span>
+              <span class="workbench-stat-label">全部任务</span>
+            </RouterLink>
+            <RouterLink
+              :to="{ name: 'tasks', query: { status: 'Running' } }"
+              class="workbench-stat"
             >
-            <RouterLink :to="{ name: 'tasks', query: { status: 'Failed' } }"
-              ><span class="status-dot bg-rose-500"></span>今日失败
-              {{ stats.failed_today }}</RouterLink
+              <span class="workbench-stat-value">{{ stats.running }}</span>
+              <span class="workbench-stat-label">
+                <span class="status-dot bg-emerald-500"></span>运行中
+              </span>
+            </RouterLink>
+            <RouterLink
+              :to="{ name: 'tasks', query: { status: 'Failed' } }"
+              class="workbench-stat"
             >
+              <span class="workbench-stat-value">{{ stats.failed_today }}</span>
+              <span class="workbench-stat-label">
+                <span class="status-dot bg-rose-500"></span>今日失败
+              </span>
+            </RouterLink>
           </div>
-          <div class="flex items-center gap-2">
+          <div class="workbench-toolbar-actions flex items-center gap-2">
             <el-button type="primary" @click="workspace.openTaskCreateWindow()"
               ><span class="i-ep-plus mr-1"></span>新建任务</el-button
             >
@@ -47,9 +60,16 @@
           />
         </div>
         <div class="workbench-next">
-          <span class="i-ep-clock text-primary"></span><span>下次执行</span
-          ><strong>{{ nextRunTime }}</strong
-          ><RouterLink to="/tasks"
+          <div class="workbench-next-main">
+            <span class="workbench-next-icon" aria-hidden="true">
+              <span class="i-ep-clock"></span>
+            </span>
+            <div class="workbench-next-copy">
+              <span class="workbench-next-label">下次执行</span>
+              <strong class="workbench-next-time">{{ nextRunTime }}</strong>
+            </div>
+          </div>
+          <RouterLink to="/tasks" class="workbench-next-link"
             >管理计划<span class="i-ep-arrow-right"></span
           ></RouterLink>
         </div>
@@ -57,10 +77,22 @@
           class="workbench-monitor"
           @toggle="monitorOpen = ($event.target as HTMLDetailsElement).open"
         >
-          <summary>系统与运行记录</summary>
-          <div v-if="monitorOpen" class="space-y-4 pt-4">
+          <summary class="workbench-monitor-summary">
+            <span class="workbench-monitor-title">
+              <span
+                class="i-ep-data-analysis text-primary"
+                aria-hidden="true"
+              ></span>
+              <span>系统与运行记录</span>
+            </span>
+            <span
+              class="workbench-monitor-chevron i-ep-arrow-down"
+              aria-hidden="true"
+            ></span>
+          </summary>
+          <div v-if="monitorOpen" class="space-y-3 pt-3 md:space-y-4 md:pt-4">
             <div
-              class="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_320px]"
+              class="grid grid-cols-1 gap-3 md:gap-4 xl:grid-cols-[minmax(0,1fr)_320px]"
             >
               <OverviewTrendChart :data="chartData" />
               <OverviewSystemCard
@@ -142,31 +174,44 @@ const {
   color: var(--text-secondary);
   font-size: 13px;
 }
-.workbench-summary a {
+.workbench-stat {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
-  min-height: 34px;
+  gap: 6px;
+  min-height: 36px;
   padding: 0 12px;
   border: 1px solid var(--border-light);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   background: var(--bg-card);
   text-decoration: none;
   color: var(--text-secondary);
-  font-weight: 500;
-  font-variant-numeric: tabular-nums;
   box-shadow: var(--shadow-sm);
   transition:
     border-color 0.14s ease,
     color 0.14s ease;
 }
-.workbench-summary a:hover {
+.workbench-stat:hover {
   border-color: var(--border-base);
   color: var(--text-default);
+}
+.workbench-stat-value {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-default);
+  font-variant-numeric: tabular-nums;
+}
+.workbench-stat-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
 }
 .status-dot {
   width: 6px;
   height: 6px;
+  flex-shrink: 0;
   border-radius: 50%;
 }
 .workbench-queues {
@@ -177,19 +222,57 @@ const {
 .workbench-next {
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
-  gap: 10px;
+  justify-content: space-between;
+  gap: 12px;
   padding: 12px 16px;
   border: 1px solid var(--border-light);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   background: var(--bg-card);
   box-shadow: var(--shadow-surface);
   font-size: 13px;
 }
-.workbench-next a {
+.workbench-next-main {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.workbench-next-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  flex-shrink: 0;
+  border: 1px solid var(--accent-subtle-border);
+  border-radius: var(--radius-sm);
+  background: var(--accent-subtle-bg);
+  color: var(--accent-subtle-text);
+  font-size: 15px;
+}
+.workbench-next-copy {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+.workbench-next-label {
+  flex-shrink: 0;
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+.workbench-next-time {
+  min-width: 0;
+  color: var(--text-default);
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.workbench-next-link {
   display: inline-flex;
   align-items: center;
   gap: 4px;
+  flex-shrink: 0;
   margin-left: auto;
   color: var(--el-color-primary);
   text-decoration: none;
@@ -198,16 +281,45 @@ const {
   min-height: 32px;
 }
 .workbench-monitor {
-  padding: 14px 16px;
+  overflow: hidden;
   border: 1px solid var(--border-light);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   background: var(--bg-card);
   box-shadow: var(--shadow-surface);
+  padding: 0 16px 14px;
 }
-.workbench-monitor summary {
+.workbench-monitor:not([open]) {
+  padding-bottom: 0;
+}
+.workbench-monitor-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 46px;
   cursor: pointer;
+  list-style: none;
   font-size: 14px;
-  font-weight: 500;
+  font-weight: 600;
+  color: var(--text-default);
+}
+.workbench-monitor-summary::-webkit-details-marker {
+  display: none;
+}
+.workbench-monitor-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.workbench-monitor-chevron {
+  flex-shrink: 0;
+  font-size: 13px;
+  color: var(--text-muted);
+  transition: transform 0.16s ease-out;
+}
+.workbench-monitor[open] .workbench-monitor-chevron {
+  transform: rotate(180deg);
 }
 @media (max-width: 900px) {
   .workbench-queues {
@@ -216,20 +328,75 @@ const {
 }
 @media (max-width: 768px) {
   .workbench-content {
-    padding: 0 12px 12px;
+    gap: 12px;
+    padding: 12px 12px 20px;
   }
-  .workbench-toolbar > div:last-child {
-    width: 100%;
-  }
-  .workbench-toolbar .el-button {
-    flex: 1;
-    min-height: 44px;
+  .workbench-toolbar {
+    gap: 10px;
+    min-height: 0;
+    padding-block: 0;
   }
   .workbench-summary {
-    gap: 12px;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+    width: 100%;
   }
-  .workbench-summary a {
-    min-height: 44px;
+  .workbench-stat {
+    flex-direction: column;
+    justify-content: center;
+    gap: 3px;
+    min-width: 0;
+    min-height: 62px;
+    padding: 10px 8px;
+    text-align: center;
+  }
+  .workbench-stat-value {
+    font-size: 18px;
+    font-weight: 700;
+    line-height: 1.2;
+  }
+  .workbench-stat-label {
+    font-size: 11px;
+    color: var(--text-secondary);
+  }
+  .workbench-toolbar-actions {
+    width: 100%;
+  }
+  .workbench-toolbar-actions .el-button {
+    flex: 1;
+    height: 42px;
+    min-height: 42px;
+    border-radius: var(--radius-md);
+  }
+  .workbench-next {
+    flex-wrap: nowrap;
+    padding: 12px 14px;
+  }
+  .workbench-next-copy {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+  }
+  .workbench-next-label {
+    font-size: 11px;
+    color: var(--text-muted);
+  }
+  .workbench-next-time {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .workbench-monitor {
+    padding: 0 12px 12px;
+  }
+  .workbench-monitor:not([open]) {
+    padding-bottom: 0;
+  }
+  .workbench-monitor-summary {
+    min-height: 48px;
+    font-size: 13px;
   }
 }
 

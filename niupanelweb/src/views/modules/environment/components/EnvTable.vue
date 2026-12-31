@@ -25,11 +25,14 @@ const isNodeDefault = (env: Env) =>
 const getSummary = (env: Env) => {
   if (env.env_type === "sh") return "apt";
   if (env.env_type === "node") {
-    return env.is_installed
-      ? env.path || (env.version ? `v${env.version}` : "")
-      : env.recorded_packages
+    if (!env.is_installed) {
+      return env.recorded_packages
         ? `${env.recorded_packages} 个已记录依赖`
         : "";
+    }
+    if (isNodeDefault(env)) return "系统默认版本";
+    if (env.path === "Installed") return "已安装";
+    return env.path || (env.version ? `v${env.version}` : "");
   }
   if (env.is_installed) {
     return env.path || "";

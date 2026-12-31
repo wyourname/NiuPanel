@@ -71,8 +71,8 @@ export const setNodeDefault = (version: string): Promise<ApiResponse<void>> => {
   return request.post(`/environments/node/${encodeURIComponent(version)}/set-default`, {})
 }
 
-export const getMirrorSettings = (envType: InstallableEnvType): Promise<ApiResponse<EnvironmentMirrorSettings>> =>
+export const getMirrorSettings = (envType: EnvType): Promise<ApiResponse<EnvironmentMirrorSettings>> =>
   request.get(`/environments/mirrors/${envType}`, { skipMessage: true })
 
-export const updateMirrorSettings = (envType: InstallableEnvType, settings: Pick<EnvironmentMirrorSettings, 'package_url' | 'runtime_url'>): Promise<ApiResponse<void>> =>
+export const updateMirrorSettings = (envType: EnvType, settings: Pick<EnvironmentMirrorSettings, 'package_url' | 'runtime_url'>): Promise<ApiResponse<void>> =>
   request.put(`/environments/mirrors/${envType}`, settings)

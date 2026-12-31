@@ -111,8 +111,6 @@ DNS
         fi
     fi
 
-    export PNPM_NODE_DIST_MIRROR="https://mirrors.ustc.edu.cn/node/"
-    export NPM_CONFIG_REGISTRY="https://registry.npmmirror.com/"
     export PATH="/usr/local/bin:$PATH"
 
     cd /app

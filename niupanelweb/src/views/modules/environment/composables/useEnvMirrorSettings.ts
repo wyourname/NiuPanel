@@ -21,8 +21,8 @@ export function useEnvMirrorSettings({ filterType, onClose }: {
     } catch { return false; }
   };
   const validationError = computed(() => {
-    if (!validUrl(form.package_url)) return "请输入完整的 HTTP 或 HTTPS 包下载源地址";
-    if (!validUrl(form.runtime_url)) return "请输入完整的 HTTP 或 HTTPS 运行时下载源地址";
+    if (!validUrl(form.package_url)) return filterType.value === "sh" ? "请输入完整的 HTTP 或 HTTPS Linux 软件源地址" : "请输入完整的 HTTP 或 HTTPS 包下载源地址";
+    if (filterType.value !== "sh" && !validUrl(form.runtime_url)) return "请输入完整的 HTTP 或 HTTPS 运行时下载源地址";
     return "";
   });
   const loadCurrentSettings = async () => {
@@ -31,7 +31,6 @@ export function useEnvMirrorSettings({ filterType, onClose }: {
     error.value = "";
     form.package_url = "";
     form.runtime_url = "";
-    if (filterType.value === "sh") { loading.value = false; return; }
     const type = filterType.value;
     loading.value = true;
     try {
@@ -40,19 +39,22 @@ export function useEnvMirrorSettings({ filterType, onClose }: {
       settings.value = response.data;
       Object.assign(form, { package_url: response.data.package_url, runtime_url: response.data.runtime_url });
     } catch {
-      if (id === requestId) error.value = "加载依赖源失败，请重试后再保存";
+      if (id === requestId) error.value = "加载软件源失败，请重试后再保存";
     } finally {
       if (id === requestId) loading.value = false;
     }
   };
   const handleSubmit = async () => {
-    if (submitting.value || loading.value || !settings.value || filterType.value === "sh") return;
+    if (submitting.value || loading.value || !settings.value) return;
     if (validationError.value) { ElMessage.warning(validationError.value); return; }
     const type = filterType.value;
     submitting.value = true;
     try {
-      await envApi.updateMirrorSettings(type, { package_url: form.package_url.trim(), runtime_url: form.runtime_url.trim() });
-      ElMessage.success("依赖源已保存，下次安装时生效");
+      await envApi.updateMirrorSettings(type, {
+        package_url: form.package_url.trim(),
+        runtime_url: type === "sh" ? "" : form.runtime_url.trim(),
+      });
+      ElMessage.success(type === "sh" ? "Linux 软件源已更新，下次安装系统包时生效" : "依赖源已保存，下次安装时生效");
       onClose();
     } catch {
       // Keep edits available for retry; the request interceptor reports the failure.

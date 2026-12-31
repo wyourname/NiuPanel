@@ -1,19 +1,17 @@
 <template>
-  <div class="flex flex-col">
-    <div
-      class="task-script-source-tabs segmented-tabs mb-4 grid w-full"
-    >
+  <div class="script-step flex flex-col gap-4">
+    <div class="task-script-source-tabs segmented-tabs grid w-full">
       <button
         v-for="mode in availableSourceModes"
         :key="mode"
         :aria-pressed="scriptSourceMode === mode"
         type="button"
-        class="segmented-tabs__item min-h-9 cursor-pointer"
+        class="segmented-tabs__item cursor-pointer"
         :class="{ 'is-active': scriptSourceMode === mode }"
         @click="emit('update:scriptSourceMode', mode)"
       >
         <div
-          class="text-sm"
+          class="text-sm shrink-0"
           :class="[
             { 'i-ep-upload-filled': mode === 'upload' },
             { 'i-ep-link': mode === 'url' },
@@ -21,13 +19,15 @@
             { 'i-ep-edit': mode === 'command' },
           ]"
         />
-        <span>{{ scriptSourceModeLabels[mode] }}</span>
+        <span class="truncate">{{ scriptSourceModeLabels[mode] }}</span>
       </button>
     </div>
 
-    <div class="space-y-4">
+    <div class="min-w-0">
       <div v-if="scriptSourceMode === 'url'" class="space-y-3">
-        <label :for="`${sourceId}-url`" class="label-xs block">脚本 URL</label>
+        <label :for="`${sourceId}-url`" class="composer-field-label block"
+          >脚本 URL</label
+        >
         <el-input
           :id="`${sourceId}-url`"
           :model-value="scriptUrl"
@@ -41,24 +41,25 @@
           class="modern-input"
           @update:model-value="emit('update:scriptUrl', String($event))"
         />
-        <p
+        <div
           :id="`${sourceId}-url-help`"
-          class="text-xs leading-relaxed text-muted"
+          class="rounded-md border border-light bg-subtle/60 px-3.5 py-2.5 text-xs leading-relaxed text-secondary"
         >
           使用 HTTP / HTTPS 脚本直链，支持 .py、.js、.ts、.sh，最大
-          <span class="whitespace-nowrap">10 MB</span>。
-        </p>
+          <span class="whitespace-nowrap font-medium text-default">10 MB</span>。
+        </div>
         <p
           v-if="urlError"
           :id="`${sourceId}-url-error`"
-          class="composer-source-error danger-subtle rounded-md p-3 text-xs leading-relaxed"
+          class="danger-subtle rounded-md px-3 py-2.5 text-xs leading-relaxed"
           role="alert"
         >
           {{ urlError }}
         </p>
       </div>
-      <div v-else-if="scriptSourceMode === 'command'">
-        <span class="label-xs mb-2 block">执行命令</span>
+
+      <div v-else-if="scriptSourceMode === 'command'" class="space-y-2.5">
+        <span class="composer-field-label block">执行命令</span>
         <el-input
           :model-value="command"
           aria-label="执行命令"
@@ -68,6 +69,9 @@
           class="modern-input font-mono !text-xs"
           @update:model-value="emit('update:command', String($event))"
         />
+        <p class="text-xs leading-relaxed text-muted">
+          将使用下方选定的运行环境直接执行该命令。
+        </p>
       </div>
 
       <div
@@ -75,22 +79,22 @@
         class="flex flex-col overflow-hidden rounded-md border border-light bg-card"
       >
         <div
-          class="px-3 py-1 bg-soft border-b border-light flex items-center gap-3"
+          class="flex items-center gap-2.5 border-b border-light bg-subtle/60 px-3 py-1.5"
         >
-          <div class="i-ep-search text-muted shrink-0 text-sm"></div>
+          <div class="i-ep-search shrink-0 text-sm text-muted"></div>
 
           <div
             v-if="path && !searchQuery"
-            class="flex-1 flex items-center min-w-0 h-9"
+            class="flex h-8 min-w-0 flex-1 items-center"
             @click="emit('update:searchQuery', '')"
           >
             <span
-              class="text-xs font-mono text-primary truncate mr-2 cursor-pointer hover:opacity-80 transition-opacity"
+              class="mr-2 cursor-pointer truncate font-mono text-xs text-primary transition-opacity hover:opacity-80"
             >
               {{ path }}
             </span>
             <div
-              class="i-ep-close text-muted hover:text-rose-500 cursor-pointer p-0.5 shrink-0"
+              class="i-ep-close shrink-0 cursor-pointer p-0.5 text-muted hover:text-rose-500"
               @click.stop="emit('update:path', '')"
             ></div>
           </div>
@@ -100,30 +104,30 @@
             :model-value="searchQuery"
             placeholder="搜索您的脚本文件..."
             clearable
-            class="flex-1 text-sm no-prefix-icon modern-input [&_.el-input__wrapper]:!bg-transparent [&_.el-input__wrapper]:!shadow-none"
+            class="no-prefix-icon modern-input flex-1 text-sm [&_.el-input__wrapper]:!bg-transparent [&_.el-input__wrapper]:!shadow-none"
             @update:model-value="emit('update:searchQuery', String($event))"
           />
         </div>
 
         <div
-          class="px-4 py-2 border-b border-light flex items-center gap-1 overflow-x-auto text-[11px] bg-soft/50"
+          class="flex items-center gap-1 overflow-x-auto border-b border-light bg-subtle/30 px-3 py-2 text-[11px]"
         >
           <div
-            class="i-ep-house text-muted cursor-pointer hover:text-primary shrink-0 transition-colors"
+            class="i-ep-house shrink-0 cursor-pointer text-muted transition-colors hover:text-primary"
             @click="emit('navigate', '')"
           ></div>
           <template v-for="(part, index) in pathParts" :key="index">
-            <span class="text-muted/30 mx-1">/</span>
+            <span class="mx-1 text-muted/40">/</span>
             <span
               v-if="index < pathParts.length - 1"
-              class="cursor-pointer text-primary hover:underline whitespace-nowrap transition-all"
+              class="cursor-pointer whitespace-nowrap text-primary hover:underline"
               @click="emit('navigate', pathParts.slice(0, index + 1).join('/'))"
             >
               {{ part }}
             </span>
             <span
               v-else
-              class="font-bold text-default whitespace-nowrap truncate"
+              class="truncate whitespace-nowrap font-semibold text-default"
             >
               {{ part }}
             </span>
@@ -136,19 +140,19 @@
         >
           <div
             v-if="currentPath"
-            class="mb-1 flex cursor-pointer items-center gap-3 rounded-md px-3 py-2.5 text-muted transition-colors hover:bg-hover hover:text-default"
+            class="mb-1 flex cursor-pointer items-center gap-2.5 rounded-md px-3 py-2 text-muted transition-colors hover:bg-hover hover:text-default"
             @click="emit('navigate-up')"
           >
-            <div class="i-ep-folder text-xl text-yellow-500/60"></div>
-            <span class="text-sm font-semibold">返回上级</span>
+            <div class="i-ep-folder text-lg text-yellow-500/70"></div>
+            <span class="text-xs font-semibold">返回上级</span>
           </div>
 
           <div
             v-if="browserItems.length === 0 && !browserLoading"
-            class="h-48 flex flex-col items-center justify-center text-muted"
+            class="flex h-full min-h-[180px] flex-col items-center justify-center text-muted"
           >
-            <div class="i-ep-folder-opened text-5xl mb-3 opacity-20"></div>
-            <span class="text-xs font-medium opacity-50">
+            <div class="i-ep-folder-opened mb-2.5 text-4xl opacity-25"></div>
+            <span class="text-xs font-medium opacity-70">
               {{ searchQuery ? "未找到搜索结果" : "空目录" }}
             </span>
           </div>
@@ -156,32 +160,32 @@
           <div
             v-for="item in browserItems"
             :key="item.path"
-            class="mb-1 flex cursor-pointer items-center gap-3 rounded-md border border-transparent px-3 py-2.5 transition-colors hover:bg-hover"
+            class="mb-1 flex cursor-pointer items-center gap-2.5 rounded-md border border-transparent px-3 py-2 transition-colors hover:bg-hover"
             :class="{
-              'border-primary/20 shadow-sm':
+              'border-primary/25 bg-subtle/60':
                 path === item.path ||
                 (item.is_dir && path?.startsWith(item.path + '/')),
             }"
             @click="emit('browser-item-click', item)"
           >
             <div
-              class="shrink-0 text-xl"
+              class="shrink-0 text-lg"
               :class="
                 item.is_dir
                   ? 'i-ep-folder text-yellow-500'
-                  : 'i-ep-document text-blue-500/70 group-hover:text-blue-500'
+                  : 'i-ep-document text-blue-500/80'
               "
             ></div>
-            <div class="flex-1 min-w-0">
+            <div class="min-w-0 flex-1">
               <div
-                class="truncate text-sm text-default font-medium"
+                class="truncate text-xs font-medium text-default"
                 :class="{
-                  'text-primary font-bold': path === item.path,
+                  'font-semibold text-primary': path === item.path,
                 }"
               >
                 <span
                   v-if="searchQuery && item.path.includes('/')"
-                  class="opacity-40 font-normal"
+                  class="font-normal opacity-50"
                 >
                   {{ item.path.substring(0, item.path.lastIndexOf("/")) }}/
                 </span>
@@ -190,41 +194,39 @@
             </div>
             <div
               v-if="path === item.path"
-              class="i-ep-circle-check-filled text-primary text-xl animate-in fade-in zoom-in duration-300"
+              class="i-ep-circle-check-filled shrink-0 text-lg text-primary"
             ></div>
           </div>
         </div>
       </div>
 
-      <div v-else class="space-y-4">
+      <div v-else class="space-y-3">
         <el-upload
           drag
           action=""
           :auto-upload="false"
           :on-change="handleUploadChange"
           :show-file-list="false"
-          class="w-full [&_.el-upload-dragger]:!rounded-lg [&_.el-upload-dragger]:!border [&_.el-upload-dragger]:!border-dashed [&_.el-upload-dragger]:!border-base [&_.el-upload-dragger]:!bg-card [&_.el-upload-dragger]:transition-colors"
+          class="w-full [&_.el-upload-dragger]:!rounded-md [&_.el-upload-dragger]:!border [&_.el-upload-dragger]:!border-dashed [&_.el-upload-dragger]:!border-base [&_.el-upload-dragger]:!bg-subtle/40 [&_.el-upload-dragger]:!p-0 [&_.el-upload-dragger]:transition-colors hover:[&_.el-upload-dragger]:!border-primary/50"
         >
-          <div class="flex flex-col items-center py-7 md:py-9">
-            <div class="accent-subtle mb-3 h-11 w-11 rounded-lg flex-center">
-              <div class="i-ep-upload-filled text-xl"></div>
+          <div class="flex min-h-[156px] flex-col items-center justify-center px-4 py-6">
+            <div class="accent-subtle mb-3 h-10 w-10 rounded-md flex-center">
+              <div class="i-ep-upload-filled text-lg"></div>
             </div>
-            <div class="text-sm font-semibold text-default mb-1">
+            <div class="mb-1 text-sm font-semibold text-default">
               点击或拖拽脚本上传
             </div>
-            <div class="text-xs text-muted">
-              .py · .js · .ts · .sh
-            </div>
+            <div class="text-xs text-muted">.py · .js · .ts · .sh</div>
           </div>
         </el-upload>
 
         <div
           v-if="uploadedFile"
-          class="mt-3 flex items-center justify-between rounded-lg border border-light bg-card p-3"
+          class="flex items-center justify-between gap-2 rounded-md border border-light bg-subtle/60 px-3 py-2.5"
         >
-          <div class="flex items-center gap-3 overflow-hidden">
-            <div class="accent-subtle h-9 w-9 shrink-0 rounded-md flex-center">
-              <div class="text-lg i-ep-document"></div>
+          <div class="flex min-w-0 items-center gap-2.5 overflow-hidden">
+            <div class="accent-subtle h-8 w-8 shrink-0 rounded-md flex-center">
+              <div class="i-ep-document text-base"></div>
             </div>
             <span class="truncate font-mono text-xs font-medium text-default">
               {{ uploadedFile.name }}
@@ -232,12 +234,12 @@
           </div>
           <button
             type="button"
-            class="rounded-md p-2 text-muted transition-colors hover:bg-rose-500/10 hover:text-rose-500"
+            class="shrink-0 rounded-md p-1.5 text-muted transition-colors hover:bg-rose-500/10 hover:text-rose-500"
             title="移除文件"
             aria-label="移除已上传文件"
             @click.stop="emit('clear-uploaded-file')"
           >
-            <div class="i-ep-close"></div>
+            <div class="i-ep-close text-sm"></div>
           </button>
         </div>
       </div>
@@ -304,19 +306,30 @@ const handleUploadChange = (file: UploadFile) => {
 </script>
 
 <style scoped>
+.script-step {
+  container-type: inline-size;
+}
+.composer-field-label {
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--text-secondary);
+}
 .task-script-source-tabs {
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 .task-script-source-tabs:has(> :nth-child(4)) {
   grid-template-columns: repeat(4, minmax(0, 1fr));
 }
-@container (max-width: 480px) {
+@container (max-width: 440px) {
   .task-script-source-tabs:has(> :nth-child(4)) {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
 .task-script-file-list {
-  max-height: 320px;
+  height: 240px;
+  min-height: 200px;
+  max-height: 260px;
 }
 </style>

@@ -1,3 +1,4 @@
+use super::apt_mirror;
 use super::layout::RuntimeKind;
 use crate::common::{extractors::RealIp, state::AppState};
 use crate::modules::auth::service::AuthenticatedUser;
@@ -22,6 +23,7 @@ use utoipa::ToSchema;
 #[derive(Deserialize, ToSchema)]
 pub struct MirrorSettingsUpdate {
     pub package_url: String,
+    #[serde(default)]
     pub runtime_url: String,
 }
 
@@ -70,6 +72,14 @@ impl MirrorSettings {
     }
 
     async fn load(settings: &SettingsService, env_type: &str) -> Result<Self> {
+        if RuntimeKind::from_env_type(env_type) == Some(RuntimeKind::Shell) {
+            return Ok(Self {
+                package_url: apt_mirror::detect_current_mirror()?,
+                runtime_url: String::new(),
+                package_override: None,
+                runtime_override: None,
+            });
+        }
         let (package, runtime) = Self::keys(env_type)?;
         Ok(Self {
             package_url: settings.get(package).await?,
@@ -84,6 +94,10 @@ impl MirrorSettings {
         env_type: &str,
         payload: MirrorSettingsUpdate,
     ) -> Result<()> {
+        if RuntimeKind::from_env_type(env_type) == Some(RuntimeKind::Shell) {
+            let package_url = Self::validate_url(&payload.package_url)?;
+            return apt_mirror::apply_mirror(&package_url);
+        }
         let (package, runtime) = Self::keys(env_type)?;
         let package_url = Self::validate_url(&payload.package_url)?;
         let runtime_url = Self::validate_url(&payload.runtime_url)?;
@@ -92,7 +106,7 @@ impl MirrorSettings {
                 && settings.get(key).await? != *value
             {
                 return Err(AppError::ValidationError(format!(
-                    "当前源由环境变量 {variable} 覆盖，请修改 Docker 配置并重新创建容器"
+                    "当前源由环境变量 {variable} 覆盖，请移除或修改该环境变量后重启服务"
                 )));
             }
         }
@@ -106,13 +120,17 @@ impl MirrorSettings {
         env_type: &str,
         value: &str,
     ) -> Result<()> {
+        if RuntimeKind::from_env_type(env_type) == Some(RuntimeKind::Shell) {
+            let value = Self::validate_url(value)?;
+            return apt_mirror::apply_mirror(&value);
+        }
         let (key, _) = Self::keys(env_type)?;
         let value = Self::validate_url(value)?;
         if let Some(variable) = Self::environment_override(key)
             && settings.get(key).await? != value
         {
             return Err(AppError::ValidationError(format!(
-                "当前源由环境变量 {variable} 覆盖，请修改 Docker 配置并重新创建容器"
+                "当前源由环境变量 {variable} 覆盖，请移除或修改该环境变量后重启服务"
             )));
         }
         settings.set(key, &value, None).await
@@ -120,7 +138,7 @@ impl MirrorSettings {
 }
 
 #[utoipa::path(get, path = "/api/v1/environments/mirrors/{env_type}",
-    params(("env_type" = String, Path, description = "python or node")),
+    params(("env_type" = String, Path, description = "python, node or sh")),
     responses((status = 200, description = "Effective dependency and runtime sources", body = ApiResponse<MirrorSettings>)),
     tag = "Environments", security(("session_cookie" = [])))]
 pub async fn get_mirror_settings(
@@ -133,7 +151,7 @@ pub async fn get_mirror_settings(
 }
 
 #[utoipa::path(put, path = "/api/v1/environments/mirrors/{env_type}",
-    params(("env_type" = String, Path, description = "python or node")),
+    params(("env_type" = String, Path, description = "python, node or sh")),
     request_body = MirrorSettingsUpdate,
     responses((status = 200, description = "Save dependency and runtime sources atomically")),
     tag = "Environments", security(("session_cookie" = [])))]
@@ -179,6 +197,7 @@ mod tests {
             assert!(MirrorSettings::validate_url(value).is_err(), "{value}");
         }
         assert!(MirrorSettings::keys("sh").is_err());
+        assert!(MirrorSettings::keys("unknown").is_err());
     }
 
     #[tokio::test]
@@ -234,5 +253,8 @@ mod tests {
             SettingsManager::get(&db, UV_PYPI_MIRROR).await.unwrap(),
             "https://pypi.org/simple"
         );
+        let node = MirrorSettings::load(&service, "node").await.unwrap();
+        assert_eq!(node.package_override, None);
+        assert_eq!(node.runtime_override, None);
     }
 }
