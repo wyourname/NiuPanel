@@ -1,17 +1,17 @@
 {
   "schema_version": 2,
   "channel": "preview",
-  "updated_at": "2026-12-31T00:55:01.769Z",
+  "updated_at": "2026-12-31T02:49:09.687Z",
   "release": {
-    "version": "0.9.1",
-    "tag": "v0.9.1",
-    "release_url": "https://github.com/wyourname/NiuPanel/releases/tag/v0.9.1",
-    "notes": "**Full Changelog**: https://github.com/wyourname/NiuPanel/compare/v0.9.0...v0.9.1",
+    "version": "0.9.2",
+    "tag": "v0.9.2",
+    "release_url": "https://github.com/wyourname/NiuPanel/releases/tag/v0.9.2",
+    "notes": "**Full Changelog**: https://github.com/wyourname/NiuPanel/compare/v0.9.1...v0.9.2",
     "launcher_protocol": 1,
     "core": {
-      "version": "0.9.1",
-      "tag": "Core-v0.9.1",
-      "release_url": "https://github.com/wyourname/NiuPanel/releases/tag/Core-v0.9.1",
+      "version": "0.9.2",
+      "tag": "Core-v0.9.2",
+      "release_url": "https://github.com/wyourname/NiuPanel/releases/tag/Core-v0.9.2",
       "notes": "",
       "launcher_protocol": 1,
       "api_contract": 1,
@@ -20,31 +20,31 @@
       "assets": {
         "x86_64": {
           "name": "niupanel_linux_x86_64.tar.gz",
-          "url": "https://github.com/wyourname/NiuPanel/releases/download/Core-v0.9.1/niupanel_linux_x86_64.tar.gz",
+          "url": "https://github.com/wyourname/NiuPanel/releases/download/Core-v0.9.2/niupanel_linux_x86_64.tar.gz",
           "target": "x86_64-unknown-linux-musl",
-          "sha256": "112e6c30b801163e9424a36ac0c9ba6ce6722af9a4113d19ed80c106b52a6fea",
-          "size": 18847334
+          "sha256": "222ead11480a4a120234e4975b4c88bb16e2626f142ad0e5f41105b761d536e9",
+          "size": 18867995
         },
         "aarch64": {
           "name": "niupanel_linux_aarch64.tar.gz",
-          "url": "https://github.com/wyourname/NiuPanel/releases/download/Core-v0.9.1/niupanel_linux_aarch64.tar.gz",
+          "url": "https://github.com/wyourname/NiuPanel/releases/download/Core-v0.9.2/niupanel_linux_aarch64.tar.gz",
           "target": "aarch64-unknown-linux-musl",
-          "sha256": "1976cebaac30d062fa5231ac6b8305578baca4a0464062efd45b9d849c6dd8c4",
-          "size": 17803872
+          "sha256": "fe9509f5478f3209638d3f4a94740c76064232fe8ce98cc8839f661f3d808bd8",
+          "size": 17819924
         },
         "armv7": {
           "name": "niupanel_linux_armv7.tar.gz",
-          "url": "https://github.com/wyourname/NiuPanel/releases/download/Core-v0.9.1/niupanel_linux_armv7.tar.gz",
+          "url": "https://github.com/wyourname/NiuPanel/releases/download/Core-v0.9.2/niupanel_linux_armv7.tar.gz",
           "target": "armv7-unknown-linux-musleabihf",
-          "sha256": "d6f98cdd369ab375a34760db9c403389cce94623561cc4ab3d34034bdd6e8827",
-          "size": 16769827
+          "sha256": "aff08d49d9deb8c5f8ebe19936e17b5d5da24487c49734f929f8bb97c587f0cc",
+          "size": 16784650
         }
       }
     },
     "web": {
-      "version": "2.1.1",
-      "tag": "web-v2.1.1",
-      "release_url": "https://github.com/wyourname/NiuPanel/releases/tag/web-v2.1.1",
+      "version": "2.1.2",
+      "tag": "web-v2.1.2",
+      "release_url": "https://github.com/wyourname/NiuPanel/releases/tag/web-v2.1.2",
       "notes": "",
       "api_contract": 1,
       "core": {
@@ -52,10 +52,10 @@
         "max": null
       },
       "asset": {
-        "name": "niupanel_web_2.1.1.tar.gz",
-        "url": "https://github.com/wyourname/NiuPanel/releases/download/web-v2.1.1/niupanel_web_2.1.1.tar.gz",
-        "sha256": "3ba9d5d0cbb1c38fceb8bebf5dd23786c0936e048e6a9c0371e999541a893f6b",
-        "size": 9491590
+        "name": "niupanel_web_2.1.2.tar.gz",
+        "url": "https://github.com/wyourname/NiuPanel/releases/download/web-v2.1.2/niupanel_web_2.1.2.tar.gz",
+        "sha256": "af0a73c02b98103be6d09c401b1ed49a60b14ec3865a67fbfb35db409bcaff2b",
+        "size": 9498520
       }
     }
   }
